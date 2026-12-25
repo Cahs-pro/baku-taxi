@@ -1,0 +1,72 @@
+import*as T from'../lib/three.module.min.js';import{makeCar}from'./car.js';import{loadWorld,route}from'./world.js';
+const $=id=>document.getElementById(id);
+let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
+sdk?.game.loadingStart();
+const store=sdk?.data||localStorage;let save={money:0,trips:0,km:0};try{Object.assign(save,JSON.parse(store.getItem('bakutaxi')))}catch{}
+const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio,1.25));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
+const scene=new T.Scene();scene.background=new T.Color('#a9c9e4');scene.fog=new T.Fog('#a9c9e4',150,650);
+const cam=new T.PerspectiveCamera(65,1,.1,900),resize=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize=resize;resize();
+scene.add(new T.HemisphereLight('#fff','#776a55',2));const sun=new T.DirectionalLight('#fff1d0',1.8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(sun,sun.target);
+const ground=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.MeshLambertMaterial({color:'#aaa18c'}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const C=makeCar();scene.add(C.car);
+let W;try{W=await loadWorld(scene)}catch(e){$('msg').textContent=e.message;throw e}
+const pos=new T.Vector2(),vel=new T.Vector2();let h=0,steer=0,gear=1,dir=1,rpm=800,roll=0,pitch=0,spin=0;
+const nearest=(x,z)=>W.nodes.reduce((a,n)=>Math.hypot(n.x-x,n.z-z)<Math.hypot(a.x-x,a.z-z)?n:a);
+function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(m)h=Math.atan2(m.x-n.x,m.z-n.z);vel.set(0,0)}reset();
+const keys={};let paused=true,career=false,view=0,job=null,audio,osc,gain,horn;
+const person=new T.Mesh(new T.CapsuleGeometry(.3,1.1,4,8),new T.MeshLambertMaterial({color:'#2867c7'}));person.visible=false;scene.add(person);
+const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#1cf'}));line.frustumCulled=false;scene.add(line);
+function plan(){const r=route(nearest(pos.x,pos.y),job.goal);job.path=r?.path;job.len=r?.len;line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints((r?.path||[]).map(([n])=>new T.Vector3(n.x,.3,n.z)));return r}
+function newJob(){const start=nearest(pos.x,pos.y);for(let i=0;i<40;i++){const a=W.nodes[Math.random()*W.nodes.length|0],b=W.nodes[Math.random()*W.nodes.length|0],r=route(a,b);if(r&&r.len>300&&route(start,a)){job={a,b,goal:a,len0:r.len,ride:false};person.position.set(a.x+2,.85,a.z);person.visible=true;return plan()}}}
+function start(c){career=c;paused=false;$('menu').style.display='none';$('job').hidden=!c;if(c&&!job)newJob();sdk?.game.gameplayStart();
+if(!audio){audio=new AudioContext();const mk=(type,f)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.value=0;o.connect(g).connect(audio.destination);o.start();return[o,g]};[osc,gain]=mk('sawtooth',40);horn=mk('square',370)[1]}audio.resume()}
+function pause(){paused=true;$('menu').style.display='';$('msg').textContent='Pauza';sdk?.game.gameplayStop();audio?.suspend();for(const k in keys)keys[k]=false}
+$('free').onclick=()=>start(false);$('career').onclick=()=>start(true);
+for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;sdk?.game.loadingStop();
+addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>!paused&&pause());
+addEventListener('keydown',e=>{if(/Space|Arrow/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
+if(e.code==='Escape'&&!paused)return pause();if(paused)return;
+if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR')reset();if(e.code==='KeyM')$('mm').hidden^=1;
+if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,.85,pos.y+Math.sin(h)*2);person.visible=true;job=null;store.setItem('bakutaxi',JSON.stringify(save));setTimeout(newJob,3000)}}});
+function step(dt){
+const up=keys.KeyW||keys.ArrowUp,down=keys.KeyS||keys.ArrowDown,f=new T.Vector2(Math.sin(h),Math.cos(h)),r=new T.Vector2(-f.y,f.x);
+let v=vel.dot(f),lat=vel.dot(r);
+if(Math.abs(v)<.5){if(down&&!up)dir=-1;if(up)dir=1}
+const throttle=(dir>0?up:down)?1:0,brake=(dir>0?down:up)?1:0,ratio=dir>0?[3.98,2.39,1.46,1][gear-1]:4.2;
+rpm+=((Math.max(800+throttle*700,Math.abs(v)/.32*ratio*3.6*9.55))-rpm)*Math.min(1,dt*8);
+if(dir>0&&rpm>2600+throttle*2000&&gear<4)gear++;else if(rpm<1600&&gear>1)gear--;
+let F=dir*throttle*(rpm<5200?190:0)*ratio*3.6*.88/.32-.42*v*Math.abs(v);
+const resist=(brake*9000+(keys.Space?5000:0)+210+(throttle?0:350))/1400*dt;
+const old=v;v+=F/1400*dt;v=Math.sign(v)*Math.max(0,Math.abs(v)-resist);
+const input=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);
+steer+=(input*.6/(1+Math.abs(v)/13)-steer)*Math.min(1,dt*(input?4:7));
+let yaw=v*Math.tan(steer)/2.8;const max=(keys.Space?11:7.5)/Math.max(Math.abs(v),1);yaw=T.MathUtils.clamp(yaw,-max,max);
+h+=yaw*dt;lat*=Math.exp(-(keys.Space?1.5:9)*dt);
+vel.copy(f).multiplyScalar(v).addScaledVector(r,lat);pos.addScaledVector(vel,dt);
+for(const o of[1.6,0,-1.6]){const x=pos.x+f.x*o,z=pos.y+f.y*o;for(const[a,b]of W.grid.get(Math.floor(x/20)+','+Math.floor(z/20))||[]){const dx=b.x-a.x,dz=b.z-a.z,t=T.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),nx=x-a.x-dx*t,nz=z-a.z-dz*t,d=Math.hypot(nx,nz);
+if(d<1&&d>.001){const n=new T.Vector2(nx/d,nz/d);pos.addScaledVector(n,1-d);const into=vel.dot(n);if(into<0)vel.addScaledVector(n,-into*1.2)}}}
+save.km+=Math.abs(v)*dt/1000;
+roll+=(yaw*v*.006-roll)*Math.min(1,dt*6);pitch+=(-(v-old)/dt*.004-pitch)*Math.min(1,dt*5);spin+=v/.33*dt;
+C.tail.emissiveIntensity=brake||keys.Space?2:.15;C.rev.emissiveIntensity=dir<0?1.5:0;
+osc.frequency.value=rpm/30;gain.gain.value=.025+throttle*.03;horn[1];horn.gain.value=keys.KeyH?.08:0}
+const mm=$('mm').getContext('2d');
+function draw(){mm.clearRect(0,0,220,220);mm.save();mm.translate(110,110);mm.rotate(h+Math.PI);mm.scale(.8,.8);mm.translate(-pos.x,-pos.y);mm.lineCap='round';
+const seg=(a,b,w,c)=>{mm.strokeStyle=c;mm.lineWidth=w;mm.beginPath();mm.moveTo(a.x,a.z);mm.lineTo(b.x,b.z);mm.stroke()};
+for(const[a,b,w]of W.lines)if(Math.abs(a.x-pos.x)<220&&Math.abs(a.z-pos.y)<220)seg(a,b,w*.7,'#999');
+if(career&&job?.path){for(let i=1;i<job.path.length;i++)seg(job.path[i-1][0],job.path[i][0],5,'#1cf');mm.fillStyle='#f33';mm.beginPath();mm.arc(job.goal.x,job.goal.z,8,0,7);mm.fill()}
+mm.restore();mm.fillStyle='#e8a93a';mm.beginPath();mm.moveTo(110,101);mm.lineTo(116,118);mm.lineTo(104,118);mm.fill()}
+const look=new T.Vector3();let last=performance.now(),acc=0,tick=0;
+R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
+if(!paused)for(acc+=dt;acc>1/120;acc-=1/120)step(1/120);
+C.car.position.set(pos.x,0,pos.y);C.car.rotation.y=h;C.body.rotation.set(pitch,0,roll);C.wheel.rotation.z=-steer*5;
+for(const w of C.wheels){w.r.rotation.x=spin;if(w.front)w.h.rotation.y=steer}
+C.car.updateMatrixWorld();
+const at=(x,y,z)=>C.car.localToWorld(new T.Vector3(x,y,z));
+if(view===2){cam.position.copy(at(.38,1.33,-.12));look.copy(at(.3,1.1,4))}
+else{const a=view===3?now/4000:h,d=view===1?5.5:view===3?7:8.5+vel.length()*.05;cam.position.lerp(new T.Vector3(pos.x-Math.sin(a)*d,view===1?2.2:3.2,pos.y-Math.cos(a)*d),1-Math.exp(-6*dt));look.copy(at(0,1,0))}
+cam.lookAt(look);sun.position.set(pos.x+20,40,pos.y+15);sun.target.position.set(pos.x,0,pos.y);
+if(tick++%6===0){draw();$('hud').textContent=`${Math.round(vel.length()*3.6)} km/saat · ${Math.round(rpm)} dövr/dəq · ${paused?'P':dir<0?'R':'D'+gear} · ${save.money.toFixed(2)} ₼`;
+if(career&&job){if(tick%180===1)plan();const p=job.path;let turn='';if(p)for(let i=1;i<p.length-1;i++){const a=p[i-1][0],b=p[i][0],c=p[i+1][0],d=Math.atan2(Math.sin(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)),Math.cos(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)));if(Math.abs(d)>.7){turn=`${Math.round(Math.hypot(b.x-pos.x,b.z-pos.y))} m sonra ${d>0?'sola':'sağa'} ${p[i][1]||''}`;break}}
+$('job').textContent=`${job.ride?'Sərnişini təyinata aparın':'Sərnişini götürün'} — ${Math.round(job.len||0)} m. ${turn} (dayanıb E basın)`}}
+R.render(scene,cam)});
+for(const b of document.querySelectorAll('[data-k]')){const send=t=>dispatchEvent(new KeyboardEvent(t,{code:b.dataset.k}));b.onpointerdown=()=>send('keydown');b.onpointerup=b.onpointercancel=b.onpointerleave=()=>send('keyup')}
