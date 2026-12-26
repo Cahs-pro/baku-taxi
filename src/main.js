@@ -1,9 +1,11 @@
-import*as T from'../lib/three.module.min.js';import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';import{RoomEnvironment}from'../lib/environments/RoomEnvironment.js';import{makeCar}from'./car.js';import{loadWorld,route}from'./world.js';
+import*as T from'../lib/three.module.min.js';import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';import{RoomEnvironment}from'../lib/environments/RoomEnvironment.js';import{makeCar}from'./car.js';import{loadWorld,route}from'./world.js';import{parseSave}from'./core.js';
 import{person as human,interior,life,sounds,collide}from'./extra.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
-sdk?.game.loadingStart();
-const store=sdk?.data||localStorage;let save={money:0,trips:0,km:0};try{Object.assign(save,JSON.parse(store.getItem('bakutaxi')))}catch{}
+const stores=[sdk?.data];try{stores.push(localStorage)}catch{}
+const read=()=>{for(const s of stores)try{const t=s?.getItem('bakutaxi');if(t)return t}catch{}};
+const save=parseSave(read());let saved=JSON.stringify(save);
+function persist(){const t=JSON.stringify(save);if(t===saved)return;for(const s of stores)if(s)try{s.setItem('bakutaxi',t);saved=t;return}catch{}}
 const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio,1.25));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
 const scene=new T.Scene();scene.background=new T.Color('#a9c9e4');scene.fog=new T.Fog('#a9c9e4',150,650);
 scene.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
@@ -11,38 +13,47 @@ const cam=new T.PerspectiveCamera(65,1,.1,900),resize=()=>{R.setSize(innerWidth,
 scene.add(new T.HemisphereLight('#fff','#776a55',2));const sun=new T.DirectionalLight('#fff1d0',1.8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(sun,sun.target);
 const ground=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.MeshLambertMaterial({color:'#aaa18c'}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 const C=makeCar();scene.add(C.car);
-let W;try{W=await loadWorld(scene)}catch(e){$('msg').textContent=e.message;throw e}
+let W;try{sdk?.game.loadingStart();W=await loadWorld(scene)}catch(e){$('msg').textContent=e.message;const b=$('resume');b.textContent='Yenidən cəhd et';b.hidden=false;b.onclick=()=>location.reload();throw e}finally{sdk?.game.loadingStop()}
 const pos=new T.Vector2(),vel=new T.Vector2();let h=0,steer=0,gear=1,dir=1,rpm=800,roll=0,pitch=0,spin=0;
-const nearest=(x,z)=>W.nodes.reduce((a,n)=>Math.hypot(n.x-x,n.z-z)<Math.hypot(a.x-x,a.z-z)?n:a);
+const nearest=(x,z)=>(W.core.length?W.core:W.nodes).reduce((a,n)=>Math.hypot(n.x-x,n.z-z)<Math.hypot(a.x-x,a.z-z)?n:a);
 function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(m)h=Math.atan2(m.x-n.x,m.z-n.z);vel.set(0,0)}reset();
 const keys={};let paused=true,career=false,view=0,job=null,audio,osc,gain,horn;
 const person=human('#b0413e');person.visible=false;scene.add(person);
 const hero=human('#1f5f4a');hero.visible=false;scene.add(hero);let foot=false,fh=0,step_=0,snd;const me=new T.Vector2();
 const inner=interior();C.car.add(inner.group);const town=life(scene,W);
 const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#1cf'}));line.frustumCulled=false;scene.add(line);
-function plan(){const r=route(nearest(pos.x,pos.y),job.goal);job.path=r?.path;job.len=r?.len;line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints((r?.path||[]).map(([n])=>new T.Vector3(n.x,.3,n.z)));return r}
-function newJob(){const start=nearest(pos.x,pos.y);for(let i=0;i<40;i++){const a=W.nodes[Math.random()*W.nodes.length|0],b=W.nodes[Math.random()*W.nodes.length|0],r=route(a,b);if(r&&r.len>300&&route(start,a)){job={a,b,goal:a,len0:r.len,ride:false};person.position.set(a.x+2,0,a.z);person.visible=true;return plan()}}}
-function start(c){career=c;paused=false;$('menu').style.display='none';$('job').hidden=!c;if(c&&!job)newJob();line.visible=c;person.visible=!!(c&&job&&!job.ride);sdk?.game.gameplayStart();
-if(!audio){audio=new AudioContext();const mk=(type,f)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.value=0;o.connect(g).connect(audio.destination);o.start();return[o,g]};snd=sounds(audio);horn=mk('square',370)[1]}audio.resume()}
-function pause(){paused=true;$('menu').style.display='';$('msg').textContent='Pauza';sdk?.game.gameplayStop();audio?.suspend();for(const k in keys)keys[k]=false}
+function plan(){if(!job)return;const s=nearest(pos.x,pos.y);if(s===job.from&&job.goal===job.to)return;job.from=s;job.to=job.goal;const r=route(s,job.goal);job.path=r?.path;job.len=r?.len;line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints((r?.path||[]).map(([n])=>new T.Vector3(n.x,.3,n.z)))}
+let retry;function newJob(){clearTimeout(retry);if(!career||job)return;const P=W.core,pick=()=>P[Math.random()*P.length|0];
+for(let i=0;i<200&&P.length>1;i++){const a=pick(),b=pick();if(Math.hypot(a.x-b.x,a.z-b.z)<100)continue;const r=route(a,b);if(!r||r.len<200)continue;job={a,b,goal:a,len0:r.len,ride:false};person.position.set(a.x+2,0,a.z);person.visible=line.visible=true;return plan()}
+$('job').textContent='Uyğun sifariş tapılmadı, yenidən axtarılır...';retry=setTimeout(newJob,5000)}
+function start(c){career=c;$('menu').style.display='none';$('job').hidden=!c;if(c&&!job)newJob();line.visible=c;person.visible=!!(c&&job&&!job.ride);
+if(!audio){audio=new AudioContext();const mk=(type,f)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.value=0;o.connect(g).connect(audio.destination);o.start();return[o,g]};snd=sounds(audio);horn=mk('square',370)[1]}setPaused(false)}
+let playing=false,muted=false;
+function sound(){if(audio)muted||paused||document.hidden?audio.suspend():audio.resume()}
+function setPaused(p){paused=p;if(p){for(const k in keys)keys[k]=false;persist()}if(playing===p){playing=!p;try{playing?sdk?.game.gameplayStart():sdk?.game.gameplayStop()}catch{}}sound()}
+function pause(){setPaused(true);$('resume').hidden=false;$('menu').style.display='';$('msg').textContent='Pauza'}
+function resume(){$('menu').style.display='none';setPaused(false)}
+$('resume').onclick=resume;
+try{const apply=s=>{muted=!!s?.muteAudio;sound()};apply(sdk?.game.settings);sdk?.game.addSettingsChangeListener(apply)}catch{}
+setInterval(persist,15000);addEventListener('pagehide',persist);document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused)pause();sound();persist()});
 const mp=document.createElement('canvas');mp.id='mp';mp.hidden=true;document.body.append(mp);let view2;
-function openMap(){if(career)return;paused=true;mp.hidden=false;mp.width=innerWidth;mp.height=innerHeight;for(const k in keys)keys[k]=false;
+function openMap(){if(career)return;setPaused(true);mp.hidden=false;mp.width=innerWidth;mp.height=innerHeight;for(const k in keys)keys[k]=false;
 const s=Math.min(mp.width/1240,(mp.height-60)/1160),ox=(mp.width-1240*s)/2;view2={s,ox};
 const g=mp.getContext('2d'),X=x=>(x+620)*s+ox,Y=z=>(z+580)*s+50;
 for(const[pts,c]of W.areas){g.fillStyle=c;g.beginPath();for(const p of pts)g.lineTo(X(p.x),Y(p.z));g.fill()}
 g.strokeStyle='#ddd';g.lineCap='round';for(const[a,b,w]of W.lines){g.lineWidth=Math.max(1,w*s*.7);g.beginPath();g.moveTo(X(a.x),Y(a.z));g.lineTo(X(b.x),Y(b.z));g.stroke()}
 g.fillStyle='#fff';g.font='18px Arial';g.fillText('Başlamaq istədiyiniz yerə toxunun',10,30)}
-mp.onclick=e=>{pos.set((e.clientX-view2.ox)/view2.s-620,(e.clientY-50)/view2.s-580);reset();foot=false;hero.visible=false;mp.hidden=true;paused=false};
+mp.onclick=e=>{pos.set((e.clientX-view2.ox)/view2.s-620,(e.clientY-50)/view2.s-580);reset();foot=false;hero.visible=false;mp.hidden=true;setPaused(false)};
 const low=new T.Group(),hi=[C.body,...C.wheels.map(w=>w.h)];let kk,useKK=true;C.car.add(low);
-new GLTFLoader().loadAsync('assets/city/car_taxi.gltf').then(({scene:o})=>{const b=new T.Box3().setFromObject(o),f=4.6/(b.max.z-b.min.z);o.scale.setScalar(f);o.position.y=-b.min.y*f;o.traverse(n=>n.castShadow=true);low.add(o);kk=['front_left','front_right','rear_left','rear_right'].map(n=>o.getObjectByName('car_taxi_wheel_'+n))});
+new GLTFLoader().loadAsync('assets/city/car_taxi.gltf').then(({scene:o})=>{const b=new T.Box3().setFromObject(o),f=4.6/(b.max.z-b.min.z);o.scale.setScalar(f);o.position.y=-b.min.y*f;o.traverse(n=>n.castShadow=true);low.add(o);kk=['front_left','front_right','rear_left','rear_right'].map(n=>o.getObjectByName('car_taxi_wheel_'+n)).filter(Boolean)}).catch(e=>console.warn('taxi',e));
 $('free').onclick=()=>{start(false);openMap()};$('career').onclick=()=>start(true);
-for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;sdk?.game.loadingStop();
+for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>!paused&&pause());
 addEventListener('keydown',e=>{if(/Space|Arrow/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
-if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;paused=false}return}if(e.code==='KeyV')useKK=!useKK;if(e.code==='Escape'&&!paused)return pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
+if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;setPaused(false)}return}if(e.code==='KeyV')useKK=!useKK;if(e.code==='Escape')return paused?($('resume').hidden||resume()):pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
 if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR'&&!foot)reset();
 if(e.code==='KeyF'){if(!foot&&vel.length()<.6){foot=true;fh=h;me.set(pos.x+Math.cos(h)*2,pos.y-Math.sin(h)*2);vel.set(0,0);hero.position.set(me.x,0,me.y);hero.visible=true}else if(foot&&me.distanceTo(pos)<4){foot=false;hero.visible=false}}if(e.code==='KeyM')$('mm').hidden^=1;
-if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;store.setItem('bakutaxi',JSON.stringify(save));setTimeout(()=>{if(!job)newJob()},3000)}}});
+if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;persist();line.visible=false;retry=setTimeout(newJob,3000)}}});
 function step(dt){
 if(foot){const go=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),turn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);fh+=turn*2.6*dt;me.x+=Math.sin(fh)*go*2.6*dt;me.y+=Math.cos(fh)*go*2.6*dt;collide(W.grid,me,.4);step_+=go*dt*9;hero.walk(go?step_:0);hero.position.set(me.x,0,me.y);hero.rotation.y=fh;snd?.run(800,0,false);return}
 const up=keys.KeyW||keys.ArrowUp,down=keys.KeyS||keys.ArrowDown,f=new T.Vector2(Math.sin(h),Math.cos(h)),r=new T.Vector2(-f.y,f.x);
@@ -89,4 +100,4 @@ if(tick++%6===0){draw();inner.draw(vel.length()*3.6,rpm,dir<0?'R':'D'+gear);$('h
 if(career&&job){if(tick%180===1)plan();const p=job.path;let turn='';if(p)for(let i=1;i<p.length-1;i++){const a=p[i-1][0],b=p[i][0],c=p[i+1][0],d=Math.atan2(Math.sin(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)),Math.cos(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)));if(Math.abs(d)>.7){turn=`${Math.round(Math.hypot(b.x-pos.x,b.z-pos.y))} m sonra ${d>0?'sola':'sağa'} ${p[i][1]||''}`;break}}
 $('job').textContent=`${job.ride?'Sərnişini təyinata aparın':'Sərnişini götürün'} — ${Math.round(job.len||0)} m. ${turn} (dayanıb E basın)`}}
 R.render(scene,cam)});
-for(const b of document.querySelectorAll('[data-k]')){const send=t=>dispatchEvent(new KeyboardEvent(t,{code:b.dataset.k}));b.onpointerdown=()=>send('keydown');b.onpointerup=b.onpointercancel=b.onpointerleave=()=>send('keyup')}
+for(const b of document.querySelectorAll('[data-k]')){const send=t=>dispatchEvent(new KeyboardEvent(t,{code:b.dataset.k}));b.oncontextmenu=e=>e.preventDefault();b.onpointerdown=e=>{e.preventDefault();send('keydown')};b.onpointerup=b.onpointercancel=b.onpointerleave=()=>send('keyup')}

@@ -1,0 +1,17 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';
+const C=await import('data:text/javascript,'+encodeURIComponent(fs.readFileSync('src/core.js','utf8')));
+let fail=0;const t=async(n,f)=>{try{await f();console.log('PASS',n)}catch(e){fail++;console.log('FAIL',n,e.message)}};
+const node=(x,z)=>({x,z,e:[]}),link=(a,b,two=true)=>{const l=Math.hypot(a.x-b.x,a.z-b.z);a.e.push([b,l]);if(two)b.e.push([a,l])};
+await t('one-way tags',()=>assert.deepEqual([{oneway:'yes'},{oneway:'-1'},{junction:'roundabout'},{junction:'roundabout',oneway:'no'},{}].map(C.direction),[1,-1,1,0,0]));
+await t('one-way respected, no path = null',()=>{const a=node(0,0),b=node(10,0);link(a,b,false);assert.equal(C.route(a,b).len,10);assert.equal(C.route(b,a),null)});
+await t('career nodes are mutually reachable',()=>{const n=[0,1,2,3,4].map(i=>node(i*200,0));link(n[0],n[1]);link(n[1],n[2]);link(n[2],n[3],false);const m=C.mainRoads(n);assert.equal(m.length,3);for(const a of m)for(const b of m)assert(C.route(a,b))});
+await t('A* equals old algorithm (benchmark)',()=>{const S=70,g=[];for(let i=0;i<S*S;i++)g.push(node(i%S*10+Math.sin(i)*3,(i/S|0)*10));g.forEach((n,i)=>{if(i%S<S-1)link(n,g[i+1]);if(i+S<S*S&&i%7)link(n,g[i+S])});
+const old=(a,b)=>{const o=new Set([a]),d=new Map([[a,0]]),h=n=>Math.hypot(n.x-b.x,n.z-b.z);while(o.size){let n,best=1e9;for(const x of o){const f=d.get(x)+h(x);if(f<best){best=f;n=x}}if(n===b)return d.get(b);o.delete(n);for(const[m,l]of n.e){const v=d.get(n)+l;if(v<(d.get(m)??1e9)){d.set(m,v);o.add(m)}}}};
+let a=0,b=0;for(let k=0;k<60;k++){const s=g[k*79%(S*S)],e=g[(k*613+S*S/2)%(S*S)];let x=performance.now();const r=old(s,e);a+=performance.now()-x;x=performance.now();const q=C.route(s,e);b+=performance.now()-x;assert(Math.abs(r-q.len)<1e-6)}console.log(`  ${S*S} nodes, 60 routes: old ${a.toFixed(0)} ms, heap ${b.toFixed(0)} ms`)});
+await t('save validation',()=>{assert.equal(C.parseSave('{"money":-5,"trips":"3","km":2.5}').km,2.5);assert.equal(C.parseSave('{"money":-5}').money,0);for(const x of['oops','null',undefined,'[1]'])assert.equal(C.parseSave(x).trips,0)});
+const map={elements:[{type:'way',tags:{highway:'primary'},geometry:[]}]};let store,calls,online=true;
+globalThis.caches={open:async()=>({match:async()=>store&&new Response(store),put:async(k,r)=>{store=await r.text()}})};
+globalThis.fetch=async()=>{calls++;if(!online)throw Error('offline');return new Response(JSON.stringify(map))};
+await t('cache used, expires, stale copy works offline',async()=>{calls=0;await C.loadMap(0);await C.loadMap(0);assert.equal(calls,1);store=JSON.stringify({at:Date.now()-C.TTL-1,data:map});await C.loadMap(0);assert.equal(calls,2);store=JSON.stringify({at:0,data:map});online=false;assert.deepEqual(await C.loadMap(0),map)});
+await t('no network and no cache gives an error after limited retries',async()=>{store=undefined;calls=0;await assert.rejects(C.loadMap(0));assert.equal(calls,4)});
+process.exit(fail?1:0);

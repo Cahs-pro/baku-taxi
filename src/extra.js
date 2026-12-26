@@ -37,11 +37,12 @@ box(g,1.62,.07,1.4,paint,0,.93,1.56,.035);box(g,.015,.015,1.3,chrome,0,.972,1.55
 return{group,wheel,draw}}
 export function collide(grid,p,r){let hit=false;for(const[a,b]of grid.get(Math.floor(p.x/20)+','+Math.floor(p.y/20))||[]){const dx=b.x-a.x,dz=b.z-a.z,t=T.MathUtils.clamp(((p.x-a.x)*dx+(p.y-a.z)*dz)/(dx*dx+dz*dz||1),0,1),nx=p.x-a.x-dx*t,ny=p.y-a.z-dz*t,d=Math.hypot(nx,ny);if(d<r&&d>.001){p.x+=nx/d*(r-d);p.y+=ny/d*(r-d);hit=true}}return hit}
 export function life(scene,W){
-const pick=a=>a[Math.random()*a.length|0],nodes=W.nodes.filter(n=>n.e.length),agents=[],cars=[];
-const next=(n,prev,car)=>{let o=n.e.filter(([m,l])=>m!==prev&&(!car||l<Math.hypot(m.x-n.x,m.z-n.z)*1.5));return pick(o.length?o:n.e)[0]};
-const spawn=(mesh,speed,off,car)=>{const a=pick(nodes),o={mesh,speed,off,car,a,b:next(a,null,car),s:0,wait:0,prev:null};mesh.position.set(a.x,0,a.z);scene.add(mesh);agents.push(o);if(car)cars.push(o)};
+const pick=a=>a[Math.random()*a.length|0],core=new Set(W.core),und=new Map(W.nodes.map(n=>[n,[]])),agents=[],cars=[];
+for(const n of W.nodes)for(const[m]of n.e){und.get(n).push(m);und.get(m).push(n)}
+const next=(n,prev,car)=>{const o=car?n.e.map(e=>e[0]).filter(m=>core.has(m)):und.get(n),f=o.filter(m=>m!==prev);return pick(f.length?f:o)};
+const spawn=(mesh,speed,off,car)=>{const a=pick(car?W.core:W.nodes);if(!a)return;const o={mesh,speed,off,car,a,b:next(a,null,car),s:0,wait:0,prev:null};mesh.position.set(a.x,0,a.z);scene.add(mesh);agents.push(o);if(car)cars.push(o)};
 for(let i=0;i<34;i++)spawn(person(pick(['#b33','#276','#ddd','#444','#c80','#568']),pick(['#222','#345','#654'])),1.1+Math.random()*.5,i%2?5:-5,false);
-for(const n of['sedan','hatchback','stationwagon','police'])new GLTFLoader().loadAsync(`assets/city/car_${n}.gltf`).then(({scene:m})=>{const b=new T.Box3().setFromObject(m),f=4.4/(b.max.z-b.min.z);m.scale.setScalar(f);for(let i=0;i<(n==='police'?1:4);i++){const g=new T.Group(),c=m.clone();c.position.y=-b.min.y*f;g.add(c);spawn(g,6+Math.random()*3,1.9,true)}});
+for(const n of['sedan','hatchback','stationwagon','police'])new GLTFLoader().loadAsync(`assets/city/car_${n}.gltf`).then(({scene:m})=>{const b=new T.Box3().setFromObject(m),f=4.4/(b.max.z-b.min.z);m.scale.setScalar(f);for(let i=0;i<(n==='police'?1:4);i++){const g=new T.Group(),c=m.clone();c.position.y=-b.min.y*f;g.add(c);spawn(g,6+Math.random()*3,1.9,true)}}).catch(()=>{const g=new T.Group();box(g,1.8,1,4.2,M("#888"),0,.8,0,.2);spawn(g,6,1.9,true)});
 let time=0;const goal=new T.Vector3();
 return{cars,update(dt,player){time+=dt;for(const o of agents){const dx=o.b.x-o.a.x,dz=o.b.z-o.a.z,d=Math.hypot(dx,dz)||1,fx=dx/d,fz=dz/d,p=o.mesh.position;
 let v=o.speed;if(o.car){const block=[player,...cars.filter(c=>c!==o).map(c=>({x:c.mesh.position.x,y:c.mesh.position.z}))].some(q=>{const x=q.x-p.x,z=q.y-p.z,ahead=x*fx+z*fz;return ahead>0&&ahead<8&&Math.abs(z*fx-x*fz)<2});o.wait=block?o.wait+dt:0;if(block&&o.wait<6)v=0}

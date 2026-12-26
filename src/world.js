@@ -1,12 +1,7 @@
 import*as T from'../lib/three.module.min.js';
 import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';
-async function loadMap(){
-const ok=j=>j?.elements?.some(e=>e.type==='way');let cache,info={};
-try{cache=await caches.open('bakutaxi-v3');const r=await cache.match('map');if(r)return await r.json()}catch{}
-const get=async(url,o)=>{try{const j=await(await fetch(url,o)).json();if(ok(j)){try{await cache.put('map',new Response(JSON.stringify(j)))}catch{}return j}info=j.q?j:info}catch{}};
-let j=await get('api/map')||await get('data/map.json');
-if(!j&&info.q)for(const u of['https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'])j||=await get(u,{method:'POST',body:new URLSearchParams({data:info.q})});
-if(j)return j;throw Error('Xəritə yüklənmədi, bir dəqiqə sonra yeniləyin. '+(info.errors||''))}
+import{loadMap,direction,mainRoads}from'./core.js';
+export{route}from'./core.js';
 export async function loadWorld(scene){
 const els=(await loadMap()).elements,O={lat:40.4002,lon:49.9448},k=111320*Math.cos(O.lat*Math.PI/180),UP=new T.Vector3(0,1,0);
 const P=p=>({x:(p.lon-O.lon)*k,z:-(p.lat-O.lat)*110540}),inside=p=>Math.abs(p.x)<620&&Math.abs(p.z)<580;
@@ -18,10 +13,10 @@ const node=p=>{const id=p.lat+','+p.lon;if(!nodes.has(id))nodes.set(id,{...P(p),
 const M4=(x,y,z,r,sx,sy=sx,sz=sx)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromAxisAngle(UP,r),new T.Vector3(sx,sy,sz));
 const mesh=(geo,col,x,y,z)=>{const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:col}));m.position.set(x,y,z);scene.add(m)};
 const label=(text,x,y,z)=>{const c=document.createElement('canvas');c.width=512;c.height=64;const g=c.getContext('2d');g.fillStyle='#14181c';g.fillRect(0,0,512,64);g.fillStyle='#fff';g.font='30px Arial';g.textAlign='center';g.fillText(text,256,43,500);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.position.set(x,y,z);s.scale.set(14,1.75,1);scene.add(s)};
-const load=async name=>{const g=(await new GLTFLoader().loadAsync(`assets/city/${name}.gltf`)).scene;g.updateMatrixWorld(true);let o;g.traverse(n=>{if(n.isMesh&&!o)o=n});const geo=o.geometry.clone().applyMatrix4(o.matrixWorld);geo.computeBoundingBox();const bb=geo.boundingBox,s=bb.getSize(new T.Vector3()),c=bb.getCenter(new T.Vector3());geo.translate(-c.x,-bb.min.y,-c.z);return{geo,s,mat:new T.MeshLambertMaterial({map:o.material.map}),list:[]}};
+const load=async name=>{try{const g=(await new GLTFLoader().loadAsync(`assets/city/${name}.gltf`)).scene;g.updateMatrixWorld(true);let o;g.traverse(n=>{if(n.isMesh&&!o)o=n});const geo=o.geometry.clone().applyMatrix4(o.matrixWorld);geo.computeBoundingBox();const bb=geo.boundingBox,s=bb.getSize(new T.Vector3()),c=bb.getCenter(new T.Vector3());geo.translate(-c.x,-bb.min.y,-c.z);return{geo,s,mat:new T.MeshLambertMaterial({map:o.material.map}),list:[]}}catch(e){console.warn(name,e);return{missing:true,list:[]}}};
 const models=await Promise.all([...'ABCDEFGH'].map(n=>load(`building_${n}_withoutBase`))),[lamp,bench,bush]=await Promise.all(['streetlight','bench','bush'].map(load));
 const trees=[],shops=els.filter(e=>e.type==='node'&&e.tags?.shop).map(P);
-function place(pts,t,h,id){let best=0,ux=1,uz=0,area=0;pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length],l=Math.hypot(b.x-a.x,b.z-a.z);area+=a.x*b.z-b.x*a.z;if(l>best){best=l;ux=(b.x-a.x)/l;uz=(b.z-a.z)/l}});
+function place(pts,t,h,id){if(models.some(m=>m.missing))return false;let best=0,ux=1,uz=0,area=0;pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length],l=Math.hypot(b.x-a.x,b.z-a.z);area+=a.x*b.z-b.x*a.z;if(l>best){best=l;ux=(b.x-a.x)/l;uz=(b.z-a.z)/l}});
 const U=pts.map(p=>p.x*ux+p.z*uz),V=pts.map(p=>p.z*ux-p.x*uz),W=Math.max(...U)-Math.min(...U),D=Math.max(...V)-Math.min(...V),u=Math.max(...U)-W/2,v=Math.max(...V)-D/2;
 if(Math.abs(area)/2<W*D*.75)return false;
 const shop=t.shop||/retail|commercial|supermarket|kiosk/.test(t.building)||shops.some(p=>Math.abs(p.x*ux+p.z*uz-u)<W/2&&Math.abs(p.z*ux-p.x*uz-v)<D/2);
@@ -37,8 +32,8 @@ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(!inside(a)&&!inside(b
 const l=Math.hypot(b.x-a.x,b.z-a.z)||1,dx=(b.x-a.x)/l,dz=(b.z-a.z)/l,nx=-dz*w/2,nz=dx*w/2;
 for(const p of[a,b])for(let j=0;j<8;j++){const a0=j*Math.PI/4,a1=a0+Math.PI/4;tri(roads,[p.x,y,p.z],[p.x+Math.cos(a1)*w/2,y,p.z+Math.sin(a1)*w/2],[p.x+Math.cos(a0)*w/2,y,p.z+Math.sin(a0)*w/2],c)}
 const q=[[a.x+nx,y,a.z+nz],[b.x+nx,y,b.z+nz],[b.x-nx,y,b.z-nz],[a.x-nx,y,a.z-nz]];tri(roads,q[0],q[1],q[2],c);tri(roads,q[0],q[2],q[3],c);
-if(foot)continue;lines.push([a,b,w]);const A=node(e.geometry[i-1]),B=node(e.geometry[i]),one=t.oneway==='yes'||t.junction==='roundabout';
-A.e.push([B,t.oneway==='-1'?l*5:l,t.name]);B.e.push([A,one?l*5:l,t.name]);
+if(foot)continue;lines.push([a,b,w]);const A=node(e.geometry[i-1]),B=node(e.geometry[i]);
+const d=direction(t);if(d>=0)A.e.push([B,l,t.name]);if(d<=0)B.e.push([A,l,t.name]);
 if(main||t.highway==='residential')for(let d=18;d<l;d+=36)lamp.list.push([a.x+dx*d+nx*1.3,a.z+dz*d+nz*1.3,Math.atan2(-nx,-nz)])}}
 const onRoad=(x,z,m)=>lines.some(([a,b,w])=>{const dx=b.x-a.x,dz=b.z-a.z,t=T.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)<w/2+m});
 const polys=[];for(const e of els){const t=e.tags||{};if(t.highway)continue;
@@ -68,15 +63,11 @@ if(t.natural==='tree')trees.push(p);
 if(t.highway==='bus_stop'){mesh(new T.BoxGeometry(3.5,.15,1.6),'#2867a8',p.x,2.6,p.z);mesh(new T.BoxGeometry(3.3,2.4,.1),'#8fb4c8',p.x,1.3,p.z-.7);label('Avtobus dayanacağı',p.x,3.6,p.z)}
 if(t.railway==='subway_entrance'){mesh(new T.BoxGeometry(6,.4,4.4),'#b3232b',p.x,3.1,p.z);for(const d of[-2.7,2.7])mesh(new T.BoxGeometry(.35,3,3.8),'#e8e2d5',p.x+d,1.5,p.z);label('Ⓜ Metro',p.x,5,p.z)}}
 const inst=(geo,mat,list)=>{const I=new T.InstancedMesh(geo,mat,list.length);list.forEach((m,i)=>I.setMatrixAt(i,m));scene.add(I)};
-for(const M of models)inst(M.geo,M.mat,M.list);
-for(const M of[lamp,bench,bush])inst(M.geo,M.mat,M.list.filter(([x,z])=>!onRoad(x,z,.3)).map(([x,z,r])=>M4(x,0,z,r,5)));
+for(const M of models)if(!M.missing)inst(M.geo,M.mat,M.list);
+for(const M of[lamp,bench,bush])if(!M.missing)inst(M.geo,M.mat,M.list.filter(([x,z])=>!onRoad(x,z,.3)).map(([x,z,r])=>M4(x,0,z,r,5)));
 inst(new T.CylinderGeometry(.18,.25,2.4,6),new T.MeshLambertMaterial({color:'#6b4a2f'}),trees.map(p=>M4(p.x,1.2,p.z,0,1)));
 inst(new T.IcosahedronGeometry(1.7,1),new T.MeshLambertMaterial({color:'#4f8a3c',flatShading:true}),trees.map((p,i)=>M4(p.x,3.4,p.z,i,.8+i%5*.12)));
 const win=document.createElement('canvas');win.width=win.height=64;const g=win.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,64,64);g.fillStyle='#48596b';g.fillRect(16,14,32,34);g.fillStyle='#eee';g.fillRect(31,14,2,34);g.fillStyle='#777';g.fillRect(10,48,44,5);
 const wt=new T.CanvasTexture(win);wt.wrapS=wt.wrapT=T.RepeatWrapping;wt.colorSpace=T.SRGBColorSpace;
 for(const[b,map]of[[ground],[roads],[walls,wt],[roofs]]){const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(b.p,3));G.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));G.setAttribute('color',new T.Float32BufferAttribute(b.c,3));G.computeVertexNormals();const m=new T.Mesh(G,new T.MeshLambertMaterial({vertexColors:true,map:map||null,side:T.DoubleSide}));m.receiveShadow=true;scene.add(m)}
-return{nodes:[...nodes.values()],grid,lines,areas}}
-export function route(a,b){const open=new Set([a]),g=new Map([[a,0]]),from=new Map(),h=n=>Math.hypot(n.x-b.x,n.z-b.z);
-while(open.size){let n,best=1e9;for(const o of open){const f=g.get(o)+h(o);if(f<best){best=f;n=o}}
-if(n===b){const p=[[b]];let c=b;while(from.has(c)){const[q,name]=from.get(c);p.unshift([q,name]);c=q}let len=0;for(let i=1;i<p.length;i++)len+=Math.hypot(p[i][0].x-p[i-1][0].x,p[i][0].z-p[i-1][0].z);return{path:p,len}}
-open.delete(n);for(const[m,l,name]of n.e){const d=g.get(n)+l;if(d<(g.get(m)??1e9)){g.set(m,d);from.set(m,[n,name]);open.add(m)}}}}
+const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),grid,lines,areas}}
