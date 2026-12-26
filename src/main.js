@@ -19,23 +19,26 @@ const person=new T.Mesh(new T.CapsuleGeometry(.3,1.1,4,8),new T.MeshLambertMater
 const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#1cf'}));line.frustumCulled=false;scene.add(line);
 function plan(){const r=route(nearest(pos.x,pos.y),job.goal);job.path=r?.path;job.len=r?.len;line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints((r?.path||[]).map(([n])=>new T.Vector3(n.x,.3,n.z)));return r}
 function newJob(){const start=nearest(pos.x,pos.y);for(let i=0;i<40;i++){const a=W.nodes[Math.random()*W.nodes.length|0],b=W.nodes[Math.random()*W.nodes.length|0],r=route(a,b);if(r&&r.len>300&&route(start,a)){job={a,b,goal:a,len0:r.len,ride:false};person.position.set(a.x+2,.85,a.z);person.visible=true;return plan()}}}
-function start(c){career=c;paused=false;$('menu').style.display='none';$('job').hidden=!c;if(c&&!job)newJob();sdk?.game.gameplayStart();
+function start(c){career=c;paused=false;$('menu').style.display='none';$('job').hidden=!c;if(c&&!job)newJob();line.visible=c;person.visible=!!(c&&job&&!job.ride);sdk?.game.gameplayStart();
 if(!audio){audio=new AudioContext();const mk=(type,f)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.value=0;o.connect(g).connect(audio.destination);o.start();return[o,g]};[osc,gain]=mk('sawtooth',40);horn=mk('square',370)[1]}audio.resume()}
 function pause(){paused=true;$('menu').style.display='';$('msg').textContent='Pauza';sdk?.game.gameplayStop();audio?.suspend();for(const k in keys)keys[k]=false}
 const mp=document.createElement('canvas');mp.id='mp';mp.hidden=true;document.body.append(mp);let view2;
 function openMap(){if(career)return;paused=true;mp.hidden=false;mp.width=innerWidth;mp.height=innerHeight;for(const k in keys)keys[k]=false;
-const xs=W.lines.map(l=>l[0].x),zs=W.lines.map(l=>l[0].z),x0=Math.min(...xs),z0=Math.min(...zs),s=.95*Math.min(mp.width/(Math.max(...xs)-x0||1),(mp.height-60)/(Math.max(...zs)-z0||1));view2={x0,z0,s};
-const g=mp.getContext('2d'),X=x=>(x-x0)*s+10,Y=z=>(z-z0)*s+50;g.strokeStyle='#aaa';for(const[a,b,w]of W.lines){g.lineWidth=Math.max(1,w*s*.7);g.beginPath();g.moveTo(X(a.x),Y(a.z));g.lineTo(X(b.x),Y(b.z));g.stroke()}
-g.font='12px Arial';g.fillStyle='#e8a93a';for(const[t,x,z]of W.labels)g.fillText(t,X(x),Y(z));g.fillStyle='#fff';g.font='18px Arial';g.fillText('Sürməyə başlamaq istədiyiniz yerə toxunun',10,30)}
-mp.onclick=e=>{pos.set((e.clientX-10)/view2.s+view2.x0,(e.clientY-50)/view2.s+view2.z0);reset();mp.hidden=true;paused=false};
-new GLTFLoader().loadAsync('assets/w123.glb').then(({scene:o})=>{const s=new T.Box3().setFromObject(o).getSize(new T.Vector3());if(s.x>s.z)o.rotation.y=Math.PI/2;const g=new T.Group();g.add(o);g.scale.setScalar(4.7/Math.max(s.x,s.z));const b=new T.Box3().setFromObject(g),v=b.getCenter(new T.Vector3());g.position.set(-v.x,-b.min.y,-v.z);C.car.clear();C.car.add(g)}).catch(()=>{});
+const s=Math.min(mp.width/1240,(mp.height-60)/1160),ox=(mp.width-1240*s)/2;view2={s,ox};
+const g=mp.getContext('2d'),X=x=>(x+620)*s+ox,Y=z=>(z+580)*s+50;
+for(const[pts,c]of W.areas){g.fillStyle=c;g.beginPath();for(const p of pts)g.lineTo(X(p.x),Y(p.z));g.fill()}
+g.strokeStyle='#ddd';g.lineCap='round';for(const[a,b,w]of W.lines){g.lineWidth=Math.max(1,w*s*.7);g.beginPath();g.moveTo(X(a.x),Y(a.z));g.lineTo(X(b.x),Y(b.z));g.stroke()}
+g.fillStyle='#fff';g.font='18px Arial';g.fillText('Başlamaq istədiyiniz yerə toxunun',10,30)}
+mp.onclick=e=>{pos.set((e.clientX-view2.ox)/view2.s-620,(e.clientY-50)/view2.s-580);reset();mp.hidden=true;paused=false};
+const low=new T.Group(),hi=[C.body,...C.wheels.map(w=>w.h)];let kk,useKK=true;C.car.add(low);
+new GLTFLoader().loadAsync('assets/city/car_taxi.gltf').then(({scene:o})=>{const b=new T.Box3().setFromObject(o),f=4.6/(b.max.z-b.min.z);o.scale.setScalar(f);o.position.y=-b.min.y*f;o.traverse(n=>n.castShadow=true);low.add(o);kk=['front_left','front_right','rear_left','rear_right'].map(n=>o.getObjectByName('car_taxi_wheel_'+n))});
 $('free').onclick=()=>{start(false);openMap()};$('career').onclick=()=>start(true);
 for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;sdk?.game.loadingStop();
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>!paused&&pause());
 addEventListener('keydown',e=>{if(/Space|Arrow/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
-if(e.code==='Escape'&&!paused)return pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
+if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;paused=false}return}if(e.code==='KeyV')useKK=!useKK;if(e.code==='Escape'&&!paused)return pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
 if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR')reset();if(e.code==='KeyM')$('mm').hidden^=1;
-if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,.85,pos.y+Math.sin(h)*2);person.visible=true;job=null;store.setItem('bakutaxi',JSON.stringify(save));setTimeout(newJob,3000)}}});
+if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,.85,pos.y+Math.sin(h)*2);person.visible=true;job=null;store.setItem('bakutaxi',JSON.stringify(save));setTimeout(()=>{if(!job)newJob()},3000)}}});
 function step(dt){
 const up=keys.KeyW||keys.ArrowUp,down=keys.KeyS||keys.ArrowDown,f=new T.Vector2(Math.sin(h),Math.cos(h)),r=new T.Vector2(-f.y,f.x);
 let v=vel.dot(f),lat=vel.dot(r);
@@ -50,13 +53,13 @@ const input=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);
 steer+=(input*.6/(1+Math.abs(v)/13)-steer)*Math.min(1,dt*(input?4:7));
 let yaw=v*Math.tan(steer)/2.8;const max=(keys.Space?11:7.5)/Math.max(Math.abs(v),1);yaw=T.MathUtils.clamp(yaw,-max,max);
 h+=yaw*dt;lat*=Math.exp(-(keys.Space?1.5:9)*dt);
-vel.copy(f).multiplyScalar(v).addScaledVector(r,lat);pos.addScaledVector(vel,dt);
+vel.copy(f).multiplyScalar(v).addScaledVector(r,lat);pos.addScaledVector(vel,dt);pos.x=T.MathUtils.clamp(pos.x,-640,640);pos.y=T.MathUtils.clamp(pos.y,-600,600);
 for(const o of[1.6,0,-1.6]){const x=pos.x+f.x*o,z=pos.y+f.y*o;for(const[a,b]of W.grid.get(Math.floor(x/20)+','+Math.floor(z/20))||[]){const dx=b.x-a.x,dz=b.z-a.z,t=T.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),nx=x-a.x-dx*t,nz=z-a.z-dz*t,d=Math.hypot(nx,nz);
 if(d<1&&d>.001){const n=new T.Vector2(nx/d,nz/d);pos.addScaledVector(n,1-d);const into=vel.dot(n);if(into<0)vel.addScaledVector(n,-into*1.2)}}}
 save.km+=Math.abs(v)*dt/1000;
 roll+=(yaw*v*.006-roll)*Math.min(1,dt*6);pitch+=(-(v-old)/dt*.004-pitch)*Math.min(1,dt*5);spin+=v/.33*dt;
 C.tail.emissiveIntensity=brake||keys.Space?2:.15;C.rev.emissiveIntensity=dir<0?1.5:0;
-osc.frequency.value=rpm/30;gain.gain.value=.025+throttle*.03;horn[1];horn.gain.value=keys.KeyH?.08:0}
+osc.frequency.value=rpm/30;gain.gain.value=.025+throttle*.03;horn.gain.value=keys.KeyH?.08:0}
 const mm=$('mm').getContext('2d');
 function draw(){mm.clearRect(0,0,220,220);mm.save();mm.translate(110,110);mm.rotate(h+Math.PI);mm.scale(.8,.8);mm.translate(-pos.x,-pos.y);mm.lineCap='round';
 const seg=(a,b,w,c)=>{mm.strokeStyle=c;mm.lineWidth=w;mm.beginPath();mm.moveTo(a.x,a.z);mm.lineTo(b.x,b.z);mm.stroke()};
@@ -68,6 +71,7 @@ R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
 if(!paused)for(acc+=dt;acc>1/120;acc-=1/120)step(1/120);
 C.car.position.set(pos.x,0,pos.y);C.car.rotation.y=h;C.body.rotation.set(pitch,0,roll);C.wheel.rotation.z=-steer*5;
 for(const w of C.wheels){w.r.rotation.x=spin;if(w.front)w.h.rotation.y=steer}
+const show=!!kk&&useKK&&view!==2;low.visible=show;for(const p of hi)p.visible=!show;kk?.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=spin;w.rotation.y=i<2?steer:0});
 C.car.updateMatrixWorld();
 const at=(x,y,z)=>C.car.localToWorld(new T.Vector3(x,y,z));
 if(view===2){cam.position.copy(at(.38,1.33,-.12));look.copy(at(.3,1.1,4))}
