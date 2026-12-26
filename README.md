@@ -8,3 +8,6 @@
 
 CrazyGames-ə yükləməzdən əvvəl data/map.json faylı əlavə edilməlidir.
 Xəritə © OpenStreetMap contributors (ODbL). Three.js: MIT.
+
+Bina modelləri: KayKit City Builder Bits, CC0 (kaylousberg.com).
+Öz maşın modelinizi assets/w123.glb adı ilə əlavə edə bilərsiniz.

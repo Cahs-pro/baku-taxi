@@ -1,10 +1,11 @@
-import*as T from'../lib/three.module.min.js';import{makeCar}from'./car.js';import{loadWorld,route}from'./world.js';
+import*as T from'../lib/three.module.min.js';import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';import{RoomEnvironment}from'../lib/environments/RoomEnvironment.js';import{makeCar}from'./car.js';import{loadWorld,route}from'./world.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
 sdk?.game.loadingStart();
 const store=sdk?.data||localStorage;let save={money:0,trips:0,km:0};try{Object.assign(save,JSON.parse(store.getItem('bakutaxi')))}catch{}
 const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});R.setPixelRatio(Math.min(devicePixelRatio,1.25));R.shadowMap.enabled=true;document.body.prepend(R.domElement);
 const scene=new T.Scene();scene.background=new T.Color('#a9c9e4');scene.fog=new T.Fog('#a9c9e4',150,650);
+scene.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
 const cam=new T.PerspectiveCamera(65,1,.1,900),resize=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize=resize;resize();
 scene.add(new T.HemisphereLight('#fff','#776a55',2));const sun=new T.DirectionalLight('#fff1d0',1.8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(sun,sun.target);
 const ground=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.MeshLambertMaterial({color:'#aaa18c'}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
@@ -21,11 +22,18 @@ function newJob(){const start=nearest(pos.x,pos.y);for(let i=0;i<40;i++){const a
 function start(c){career=c;paused=false;$('menu').style.display='none';$('job').hidden=!c;if(c&&!job)newJob();sdk?.game.gameplayStart();
 if(!audio){audio=new AudioContext();const mk=(type,f)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.value=0;o.connect(g).connect(audio.destination);o.start();return[o,g]};[osc,gain]=mk('sawtooth',40);horn=mk('square',370)[1]}audio.resume()}
 function pause(){paused=true;$('menu').style.display='';$('msg').textContent='Pauza';sdk?.game.gameplayStop();audio?.suspend();for(const k in keys)keys[k]=false}
-$('free').onclick=()=>start(false);$('career').onclick=()=>start(true);
+const mp=document.createElement('canvas');mp.id='mp';mp.hidden=true;document.body.append(mp);let view2;
+function openMap(){if(career)return;paused=true;mp.hidden=false;mp.width=innerWidth;mp.height=innerHeight;for(const k in keys)keys[k]=false;
+const xs=W.lines.map(l=>l[0].x),zs=W.lines.map(l=>l[0].z),x0=Math.min(...xs),z0=Math.min(...zs),s=.95*Math.min(mp.width/(Math.max(...xs)-x0||1),(mp.height-60)/(Math.max(...zs)-z0||1));view2={x0,z0,s};
+const g=mp.getContext('2d'),X=x=>(x-x0)*s+10,Y=z=>(z-z0)*s+50;g.strokeStyle='#aaa';for(const[a,b,w]of W.lines){g.lineWidth=Math.max(1,w*s*.7);g.beginPath();g.moveTo(X(a.x),Y(a.z));g.lineTo(X(b.x),Y(b.z));g.stroke()}
+g.font='12px Arial';g.fillStyle='#e8a93a';for(const[t,x,z]of W.labels)g.fillText(t,X(x),Y(z));g.fillStyle='#fff';g.font='18px Arial';g.fillText('Sürməyə başlamaq istədiyiniz yerə toxunun',10,30)}
+mp.onclick=e=>{pos.set((e.clientX-10)/view2.s+view2.x0,(e.clientY-50)/view2.s+view2.z0);reset();mp.hidden=true;paused=false};
+new GLTFLoader().loadAsync('assets/w123.glb').then(({scene:o})=>{const s=new T.Box3().setFromObject(o).getSize(new T.Vector3());if(s.x>s.z)o.rotation.y=Math.PI/2;const g=new T.Group();g.add(o);g.scale.setScalar(4.7/Math.max(s.x,s.z));const b=new T.Box3().setFromObject(g),v=b.getCenter(new T.Vector3());g.position.set(-v.x,-b.min.y,-v.z);C.car.clear();C.car.add(g)}).catch(()=>{});
+$('free').onclick=()=>{start(false);openMap()};$('career').onclick=()=>start(true);
 for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;sdk?.game.loadingStop();
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>!paused&&pause());
 addEventListener('keydown',e=>{if(/Space|Arrow/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
-if(e.code==='Escape'&&!paused)return pause();if(paused)return;
+if(e.code==='Escape'&&!paused)return pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
 if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR')reset();if(e.code==='KeyM')$('mm').hidden^=1;
 if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,.85,pos.y+Math.sin(h)*2);person.visible=true;job=null;store.setItem('bakutaxi',JSON.stringify(save));setTimeout(newJob,3000)}}});
 function step(dt){

@@ -1,13 +1,13 @@
 import*as T from'../lib/three.module.min.js';
-const M=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.4,...o});
+const M=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.4,envMapIntensity:.25,...o});
 function tex(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t}
 const stripe=tex(1024,48,g=>{for(let i=0;i<86;i++)for(let j=0;j<4;j++){g.fillStyle=(i+j)%2?'#111':'#dca13c';g.fillRect(i*12,j*12,12,12)}g.font='bold 46px Arial';for(const x of[360,620]){g.fillStyle='#dca13c';g.fillRect(x,0,130,48);g.fillStyle='#111';g.fillText('TAXI',x+6,41)}});
 export function makeCar(){
 const car=new T.Group(),body=new T.Group();car.add(body);
-const paint=M('#dca13c',{metalness:.45,roughness:.3}),chrome=M('#ddd',{metalness:1,roughness:.15}),black=M('#151515'),glass=M('#345',{transparent:true,opacity:.4,metalness:.5}),seat=M('#242a33');
+const paint=M('#dca13c',{metalness:.2,roughness:.45}),chrome=M('#ddd',{metalness:1,roughness:.15}),black=M('#151515'),glass=M('#345',{transparent:true,opacity:.4,metalness:.5}),seat=M('#242a33');
 const add=(g,m,x,y,z,p=body)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=true;p.add(o);return o};
 const box=(w,h,d,m,x,y,z,p)=>add(new T.BoxGeometry(w,h,d),m,x,y,z,p);
-const side=(pts,w,m)=>{const s=new T.Shape();pts(s);const g=new T.ExtrudeGeometry(s,{depth:w,bevelEnabled:false});g.rotateY(-Math.PI/2);return add(g,m,w/2,0,0)};
+const side=(pts,w,m)=>{const s=new T.Shape();pts(s);const g=new T.ExtrudeGeometry(s,{depth:w-.14,bevelThickness:.07,bevelSize:.05,bevelOffset:-.05,bevelSegments:4,curveSegments:24});g.rotateY(-Math.PI/2);return add(g,m,w/2-.07,0,0)};
 side(s=>{s.moveTo(-2.3,.4);s.lineTo(-1.82,.4);s.absarc(-1.4,.34,.42,Math.PI,0,true);s.lineTo(.98,.4);s.absarc(1.4,.34,.42,Math.PI,0,true);s.lineTo(2.3,.4);s.lineTo(2.3,.9);s.lineTo(.85,1.02);s.lineTo(-2.3,1)},1.76,paint);
 side(s=>{s.moveTo(-1.35,1);s.lineTo(-.95,1.45);s.lineTo(.3,1.45);s.lineTo(.85,1.01)},1.6,glass);
 box(1.62,.06,1.33,paint,0,1.47,-.33);
