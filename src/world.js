@@ -1,11 +1,12 @@
 import*as T from'../lib/three.module.min.js';
 import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';
+import{fill}from'./city.js';
 import{loadMap,direction,mainRoads}from'./core.js';
 export{route}from'./core.js';
 export async function loadWorld(scene){
 const els=(await loadMap()).elements,O={lat:40.4002,lon:49.9448},k=111320*Math.cos(O.lat*Math.PI/180),UP=new T.Vector3(0,1,0);
 const P=p=>({x:(p.lon-O.lon)*k,z:-(p.lat-O.lat)*110540}),inside=p=>Math.abs(p.x)<620&&Math.abs(p.z)<580;
-const buf=()=>({p:[],u:[],c:[]}),roads=buf(),walls=buf(),roofs=buf(),ground=buf(),nodes=new Map(),grid=new Map(),lines=[],areas=[];
+const buf=()=>({p:[],u:[],c:[]}),roads=buf(),walls=buf(),roofs=buf(),ground=buf(),nodes=new Map(),grid=new Map(),lines=[],areas=[],paths=[];
 const v=(b,x,y,z,u=0,w=0,c)=>{b.p.push(x,y,z);b.u.push(u,w);b.c.push(c.r,c.g,c.b)};
 const tri=(b,a,d,e,c)=>{for(const q of[a,d,e])v(b,q[0],q[1],q[2],q[3],q[4],c)};
 const flat=(b,pts,y,c)=>{for(const f of T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(p.x,p.z)),[]))tri(b,...f.map(i=>[pts[i].x,y,pts[i].z]),c)};
@@ -35,8 +36,8 @@ const q=[[a.x+nx,y,a.z+nz],[b.x+nx,y,b.z+nz],[b.x-nx,y,b.z-nz],[a.x-nx,y,a.z-nz]
 if(!foot){const quad=(d0,d1,half,yy,col)=>{const p=(d,o)=>[a.x+dx*d-dz*o,yy,a.z+dz*d+dx*o];tri(roads,p(d0,-half),p(d1,-half),p(d1,half),col);tri(roads,p(d0,-half),p(d1,half),p(d0,half),col)};
 if(t.highway!=='service')quad(0,l,w/2+2,.035,new T.Color('#a8a296'));
 if(w>=6)for(let d=3;d+3<l;d+=7)quad(d,d+3,.08,y+.004,new T.Color('#e8e6de'))}
-if(foot)continue;lines.push([a,b,w]);const A=node(e.geometry[i-1]),B=node(e.geometry[i]);
-const d=direction(t);if(d>=0)A.e.push([B,l,t.name]);if(d<=0)B.e.push([A,l,t.name]);
+if(foot){paths.push([a,b,w]);continue}lines.push([a,b,w]);const A=node(e.geometry[i-1]),B=node(e.geometry[i]);
+const d=direction(t);if(d>=0)A.e.push([B,l,t.name,w]);if(d<=0)B.e.push([A,l,t.name,w]);
 if(main||t.highway==='residential')for(let d=18;d<l;d+=36)lamp.list.push([a.x+dx*d+nx*1.3,a.z+dz*d+nz*1.3,Math.atan2(-nx,-nz)])}}
 const onRoad=(x,z,m)=>lines.some(([a,b,w])=>{const dx=b.x-a.x,dz=b.z-a.z,t=T.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)<w/2+m});
 const polys=[];for(const e of els){const t=e.tags||{};if(t.highway)continue;
@@ -65,6 +66,13 @@ for(const e of els)if(e.type==='node'){const p=P(e),t=e.tags||{};if(!inside(p))c
 if(t.natural==='tree')trees.push(p);
 if(t.highway==='bus_stop'){mesh(new T.BoxGeometry(3.5,.15,1.6),'#2867a8',p.x,2.6,p.z);mesh(new T.BoxGeometry(3.3,2.4,.1),'#8fb4c8',p.x,1.3,p.z-.7);label('Avtobus dayanacağı',p.x,3.6,p.z)}
 if(t.railway==='subway_entrance'){mesh(new T.BoxGeometry(6,.4,4.4),'#b3232b',p.x,3.1,p.z);for(const d of[-2.7,2.7])mesh(new T.BoxGeometry(.35,3,3.8),'#e8e2d5',p.x+d,1.5,p.z);label('Ⓜ Metro',p.x,5,p.z)}}
+for(const e of els)if(e.type==='way'&&e.tags?.railway&&!e.tags.tunnel&&e.geometry)for(let i=1;i<e.geometry.length;i++)paths.push([P(e.geometry[i-1]),P(e.geometry[i]),8]);
+const zone=p=>/residential|commercial|retail/.test(p.t.landuse);
+for(const c of fill({roads:[...lines,...paths],blockers:polys.filter(p=>!zone(p)).map(p=>p.pts),shopZones:polys.filter(p=>/commercial|retail/.test(p.t.landuse)).map(p=>p.pts)})){
+const M=models[c.shop?c.seed%3:3+c.seed%5];if(M.missing)continue;M.list.push(M4(c.x,0,c.z,c.rot,c.w/M.s.x,c.h/M.s.y,c.d/M.s.z));
+const cos=Math.cos(c.rot),sin=Math.sin(c.rot),pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>({x:c.x+cos*u*c.w/2+sin*v*c.d/2,z:c.z-sin*u*c.w/2+cos*v*c.d/2}));
+areas.push([pts,'#6b6459']);pts.forEach((a,i)=>{const b=pts[(i+1)%4];
+for(let gx=Math.floor((Math.min(a.x,b.x)-3)/20);gx<=(Math.max(a.x,b.x)+3)/20;gx++)for(let gz=Math.floor((Math.min(a.z,b.z)-3)/20);gz<=(Math.max(a.z,b.z)+3)/20;gz++){const key=gx+','+gz;if(!grid.has(key))grid.set(key,[]);grid.get(key).push([a,b])}})}
 const inst=(geo,mat,list)=>{const I=new T.InstancedMesh(geo,mat,list.length);list.forEach((m,i)=>I.setMatrixAt(i,m));scene.add(I)};
 for(const M of models)if(!M.missing)inst(M.geo,M.mat,M.list);
 for(const M of[lamp,bench,bush])if(!M.missing)inst(M.geo,M.mat,M.list.filter(([x,z])=>!onRoad(x,z,.3)).map(([x,z,r])=>M4(x,0,z,r,5)));
@@ -73,4 +81,4 @@ inst(new T.IcosahedronGeometry(1.7,1),new T.MeshLambertMaterial({color:'#4f8a3c'
 const win=document.createElement('canvas');win.width=win.height=64;const g=win.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,64,64);g.fillStyle='#48596b';g.fillRect(16,14,32,34);g.fillStyle='#eee';g.fillRect(31,14,2,34);g.fillStyle='#777';g.fillRect(10,48,44,5);
 const wt=new T.CanvasTexture(win);wt.wrapS=wt.wrapT=T.RepeatWrapping;wt.colorSpace=T.SRGBColorSpace;
 for(const[b,map]of[[ground],[roads],[walls,wt],[roofs]]){const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(b.p,3));G.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));G.setAttribute('color',new T.Float32BufferAttribute(b.c,3));G.computeVertexNormals();const m=new T.Mesh(G,new T.MeshLambertMaterial({vertexColors:true,map:map||null,side:T.DoubleSide}));m.receiveShadow=true;scene.add(m)}
-const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),grid,lines,areas}}
+const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),signals:els.filter(e=>e.tags?.highway==='traffic_signals').map(P),grid,lines,areas}}

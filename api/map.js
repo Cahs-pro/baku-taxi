@@ -1,4 +1,4 @@
-const q='[out:json][timeout:50][bbox:40.3952,49.9377,40.4052,49.9519];(way["highway"];way["building"];way["leisure"];way["landuse"];way["amenity"];way["natural"];relation["leisure"];relation["building"];relation["amenity"="school"];node["natural"="tree"];node["shop"];node["highway"="bus_stop"];node["railway"="subway_entrance"];);out geom;';
+const q='[out:json][timeout:50][bbox:40.3952,49.9377,40.4052,49.9519];(way["highway"];way["building"];way["leisure"];way["landuse"];way["amenity"];way["natural"];relation["leisure"];relation["building"];relation["amenity"="school"];node["natural"="tree"];node["shop"];node["highway"="bus_stop"];node["highway"="traffic_signals"];way["railway"];node["railway"="subway_entrance"];);out geom;';
 let pending;
 async function load(){for(const url of['https://overpass-api.de/api/interpreter','https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'])try{
 const r=await fetch(url,{method:'POST',headers:{'User-Agent':'BakuTaxiGame/1.0 (+https://baku-taxi.vercel.app)','Content-Type':'application/x-www-form-urlencoded'},body:'data='+encodeURIComponent(q),signal:AbortSignal.timeout(15000)});

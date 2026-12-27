@@ -1,5 +1,6 @@
 import*as T from'../lib/three.module.min.js';
 import{RoundedBoxGeometry as RB}from'../lib/geometries/RoundedBoxGeometry.js';
+import{phase}from'./city.js';
 import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';
 const M=(color,o={})=>new T.MeshStandardMaterial({color,roughness:.6,envMapIntensity:.3,...o});
 const add=(p,g,m,x=0,y=0,z=0)=>{const o=new T.Mesh(g,m);o.position.set(x,y,z);p.add(o);return o};
@@ -36,7 +37,7 @@ box(g,.5,.14,.5,seat,-.43,.62,-.2,.07);box(g,.5,.62,.14,seat,-.43,.98,-.45,.07);
 box(g,1.62,.07,1.4,paint,0,.93,1.56,.035);box(g,.015,.015,1.3,chrome,0,.972,1.55);add(g,new T.TorusGeometry(.045,.006,8,24),chrome,0,1.035,2.2);
 return{group,wheel,draw}}
 export function collide(grid,p,r){let hit=false;for(const[a,b]of grid.get(Math.floor(p.x/20)+','+Math.floor(p.y/20))||[]){const dx=b.x-a.x,dz=b.z-a.z,t=T.MathUtils.clamp(((p.x-a.x)*dx+(p.y-a.z)*dz)/(dx*dx+dz*dz||1),0,1),nx=p.x-a.x-dx*t,ny=p.y-a.z-dz*t,d=Math.hypot(nx,ny);if(d<r&&d>.001){p.x+=nx/d*(r-d);p.y+=ny/d*(r-d);hit=true}}return hit}
-export function life(scene,W){
+export function life(scene,W,signals){
 const pick=a=>a[Math.random()*a.length|0],core=new Set(W.core),und=new Map(W.nodes.map(n=>[n,[]])),agents=[],cars=[];
 for(const n of W.nodes)for(const[m]of n.e){und.get(n).push(m);und.get(m).push(n)}
 const next=(n,prev,car)=>{const o=car?n.e.map(e=>e[0]).filter(m=>core.has(m)):und.get(n),f=o.filter(m=>m!==prev);return pick(f.length?f:o)};
@@ -44,8 +45,8 @@ const spawn=(mesh,speed,off,car)=>{const a=pick(car?W.core:W.nodes);if(!a)return
 for(let i=0;i<34;i++)spawn(person(pick(['#b33','#276','#ddd','#444','#c80','#568']),pick(['#222','#345','#654'])),1.1+Math.random()*.5,i%2?5:-5,false);
 for(const n of['sedan','hatchback','stationwagon','police'])new GLTFLoader().loadAsync(`assets/city/car_${n}.gltf`).then(({scene:m})=>{const b=new T.Box3().setFromObject(m),f=4.4/(b.max.z-b.min.z);m.scale.setScalar(f);for(let i=0;i<(n==='police'?1:4);i++){const g=new T.Group(),c=m.clone();c.position.y=-b.min.y*f;g.add(c);spawn(g,6+Math.random()*3,1.9,true)}}).catch(()=>{const g=new T.Group();box(g,1.8,1,4.2,M("#888"),0,.8,0,.2);spawn(g,6,1.9,true)});
 let time=0;const goal=new T.Vector3();
-return{cars,update(dt,player){time+=dt;for(const o of agents){const dx=o.b.x-o.a.x,dz=o.b.z-o.a.z,d=Math.hypot(dx,dz)||1,fx=dx/d,fz=dz/d,p=o.mesh.position;
-let v=o.speed;if(o.car){const block=[player,...cars.filter(c=>c!==o).map(c=>({x:c.mesh.position.x,y:c.mesh.position.z}))].some(q=>{const x=q.x-p.x,z=q.y-p.z,ahead=x*fx+z*fz;return ahead>0&&ahead<8&&Math.abs(z*fx-x*fz)<2});o.wait=block?o.wait+dt:0;if(block&&o.wait<6)v=0}
+return{cars,update(dt,player){time+=dt;signals.update(time);for(const o of agents){const dx=o.b.x-o.a.x,dz=o.b.z-o.a.z,d=Math.hypot(dx,dz)||1,fx=dx/d,fz=dz/d,p=o.mesh.position;
+let v=o.speed;if(o.car){const block=[player,...cars.filter(c=>c!==o).map(c=>({x:c.mesh.position.x,y:c.mesh.position.z,red:c.red}))].find(q=>{const x=q.x-p.x,z=q.y-p.z,ahead=x*fx+z*fz;return ahead>0&&ahead<8&&Math.abs(z*fx-x*fz)<2});const left=d-o.s,light=left<11&&left>3&&signals.stop(o.a,o.b,fx,fz);o.red=light||!!block?.red;o.wait=block&&!o.red?o.wait+dt:0;if(o.red||(block&&o.wait<6))v=0}
 o.s+=v*dt;if(o.s>d){o.s=0;o.prev=o.a;o.a=o.b;o.b=next(o.a,o.prev,o.car)}
 goal.set(o.a.x+fx*o.s-fz*o.off,0,o.a.z+fz*o.s+fx*o.off);p.lerp(goal,Math.min(1,dt*6));
 const turn=Math.atan2(fx,fz)-o.mesh.rotation.y;o.mesh.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*6);
@@ -55,3 +56,16 @@ const make=(name,loop)=>{const gain=ctx.createGain();gain.gain.value=0;gain.conn
 const e=make('engine',true),k=make('skid',true),h=make('impact');let last=0;
 return{run(rpm,thr,skid){if(e.src)e.src.playbackRate.value=.5+rpm/2600;e.gain.gain.value=.2+thr*.25;k.gain.gain.value=skid?.3:0},
 hit(){if(!h.buf||ctx.currentTime-last<.4)return;last=ctx.currentTime;const s=ctx.createBufferSource();s.buffer=h.buf;h.gain.gain.value=.6;s.connect(h.gain);s.start()}}}
+export function lights(scene,list){const at=new Map(),sets=[],metal=M('#333');
+const hex=[['#ff2a20','#3a0d0b'],['#ffc400','#3a2d05'],['#22e055','#07300f']];
+for(const j of list){for(const n of j.nodes)at.set(n,j);
+const mats=[0,1].map(()=>hex.map(c=>new T.MeshBasicMaterial({color:c[1]})));sets.push([j,mats]);
+for(const{n,dx,dz,w,group}of j.approaches){if(w<6)continue;const rx=-dz,rz=dx,a=Math.atan2(dx,dz);
+const put=(g,m,back,side,y)=>{const o=add(scene,g,m,n.x-dx*back+rx*side,y,n.z-dz*back+rz*side);o.rotation.y=a;return o};
+put(new T.CylinderGeometry(.09,.12,3.4),metal,9,w/2+1.2,1.7);put(new T.BoxGeometry(.42,1.2,.3),metal,9,w/2+1.2,3.9);
+mats[group].forEach((m,i)=>put(new T.SphereGeometry(.13,10,8),m,9.18,w/2+1.2,4.28-i*.38));
+const paint=M('#e8e6de');for(let s=-w/2+.6;s<w/2-.4;s+=1.1)put(new T.BoxGeometry(.55,.02,2.4),paint,6.5,s,.11);
+put(new T.BoxGeometry(w/2,.02,.35),paint,8.4,w/4,.11)}}
+let time=0;
+return{update(t){time=t;for(const[j,mats]of sets)mats.forEach((set,g)=>{const p=phase(t,g,j.offset);set.forEach((m,i)=>m.color.set(hex[i]['ryg'[i]===p?0:1]))})},
+stop(a,b,fx,fz){const j=at.get(b);return!!j&&at.get(a)!==j&&phase(time,Math.abs(fx*j.ax+fz*j.az)>.7?0:1,j.offset)!=='g'}}}

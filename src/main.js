@@ -1,6 +1,7 @@
 import*as T from'../lib/three.module.min.js';import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';import{RoomEnvironment}from'../lib/environments/RoomEnvironment.js';import{makeCar}from'./car.js';import{loadWorld,route}from'./world.js';import{parseSave}from'./core.js';
-import{person as human,interior,life,sounds,collide}from'./extra.js';
+import{person as human,interior,life,lights,sounds,collide}from'./extra.js';
 import RAPIER from'../lib/rapier.es.js';import{createPhysics}from'./physics.js';
+import{junctions}from'./city.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
 const stores=[sdk?.data];try{stores.push(localStorage)}catch{}
@@ -23,7 +24,7 @@ function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(
 const keys={};let paused=true,career=false,view=0,job=null,audio,osc,gain,horn;
 const person=human('#b0413e');person.visible=false;scene.add(person);
 const hero=human('#1f5f4a');hero.visible=false;scene.add(hero);let foot=false,fh=0,step_=0,snd;const me=new T.Vector2();
-const inner=interior();C.car.add(inner.group);const town=life(scene,W);
+const inner=interior();C.car.add(inner.group);const town=life(scene,W,lights(scene,junctions(W.nodes,W.signals)));
 const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#1cf'}));line.frustumCulled=false;scene.add(line);
 function plan(){if(!job)return;const s=nearest(pos.x,pos.y);if(s===job.from&&job.goal===job.to)return;job.from=s;job.to=job.goal;const r=route(s,job.goal);job.path=r?.path;job.len=r?.len;line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints((r?.path||[]).map(([n])=>new T.Vector3(n.x,.3,n.z)))}
 let retry;function newJob(){clearTimeout(retry);if(!career||job)return;const P=W.core,pick=()=>P[Math.random()*P.length|0];

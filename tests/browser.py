@@ -1,7 +1,7 @@
 import json,subprocess,time
 from playwright.sync_api import sync_playwright
 def g(*p):return [{'lat':40.4002+a/110540,'lon':49.9448+b/84800} for a,b in p]
-M=json.dumps({'elements':[{'type':'way','id':1,'tags':{'highway':'residential'},'geometry':g(*[(x,0) for x in range(-300,301,50)])}]})
+M=json.dumps({'elements':[{'type':'way','id':1,'tags':{'highway':'secondary'},'geometry':g(*[(x,0) for x in range(-300,301,50)])},{'type':'way','id':2,'tags':{'highway':'secondary'},'geometry':g(*[(0,x) for x in range(-300,301,50)])}]})
 SDK="""window.log=[];const bad=()=>{throw Error('off')};window.CrazyGames={SDK:{environment:'local',init:async()=>{},data:{getItem:bad,setItem:bad},game:{settings:{muteAudio:true},addSettingsChangeListener(){},loadingStart:()=>log.push('L+'),loadingStop:()=>log.push('L-'),gameplayStart:()=>log.push('G+'),gameplayStop:()=>log.push('G-')}}};
 const A=AudioContext;window.AudioContext=function(){return window.ac=new A()}"""
 s=subprocess.Popen(['python3','-m','http.server','8130'],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL);time.sleep(1)
@@ -18,7 +18,7 @@ try:
   pg=page(False);pg.wait_for_selector('#resume:visible',timeout=40000)
   check('map failure shows retry, buttons disabled, loading balanced',pg.is_disabled('#free') and pg.evaluate('log.join()')=='L+,L-')
   pg=page(block='**/car_*.gltf');pg.wait_for_selector('#career:enabled',timeout=60000);pg.click('#career');time.sleep(2)
-  check('model fallback, career job created','Sərnişini' in pg.inner_text('#job') and not pg.errors)
+  pg.screenshot(path='/tmp/j.png');check('model fallback, career job created','Sərnişini' in pg.inner_text('#job') and not pg.errors)
   check('muteAudio keeps audio suspended',pg.evaluate('ac.state')=='suspended')
   pg.keyboard.down('w');time.sleep(3);pg.keyboard.up('w');pg.keyboard.press('Escape');vis=pg.is_visible('#resume')
   check('broken SDK data falls back to localStorage',pg.evaluate("JSON.parse(localStorage.bakutaxi).km")>0)

@@ -12,7 +12,7 @@ export function parseSave(text){const s={v:1,money:0,trips:0,km:0};try{const j=J
 export const TTL=7*864e5;
 const ok=j=>Array.isArray(j?.elements)&&j.elements.some(e=>e.type==='way'&&e.tags?.highway&&Array.isArray(e.geometry));
 export async function loadMap(wait=1000){let cache,old,q;
-try{cache=await caches.open('bakutaxi-v4');const r=await cache.match('map');if(r){old=await r.json();if(ok(old.data)&&Date.now()-old.at<TTL)return old.data}}catch{}
+try{cache=await caches.open('bakutaxi-v5');const r=await cache.match('map');if(r){old=await r.json();if(ok(old.data)&&Date.now()-old.at<TTL)return old.data}}catch{}
 const get=async(url,o)=>{for(let i=0;i<2;i++){try{const r=await fetch(url,{...o,signal:AbortSignal.timeout(50000)});if(r.status===404)return;const j=await r.json();if(r.ok&&ok(j))return j;q=j.q||q}catch{}if(!i)await new Promise(s=>setTimeout(s,wait))}};
 let data=await get('api/map')||await get('data/map.json');
 if(!data&&q)for(const u of['https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'])data||=await get(u,{method:'POST',body:new URLSearchParams({data:q})});
