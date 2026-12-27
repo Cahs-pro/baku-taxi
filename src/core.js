@@ -14,12 +14,12 @@ const ok=j=>Array.isArray(j?.elements)&&j.elements.some(e=>e.type==='way'&&e.tag
 export async function loadMap(wait=1000){let cache,old,q;
 try{cache=await caches.open('bakutaxi-v5');const r=await cache.match('map');if(r){old=await r.json();if(ok(old.data)&&Date.now()-old.at<TTL)return old.data}}catch{}
 const get=async(url,o)=>{for(let i=0;i<2;i++){try{const r=await fetch(url,{...o,signal:AbortSignal.timeout(50000)});if(r.status===404)return;const j=await r.json();if(r.ok&&ok(j))return j;q=j.q||q}catch{}if(!i)await new Promise(s=>setTimeout(s,wait))}};
-let data=await get('api/map')||await get('data/map.json');
+let data=await get('data/map.json')||await get('api/map');
 if(!data&&q)for(const u of['https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'])data||=await get(u,{method:'POST',body:new URLSearchParams({data:q})});
 if(data){try{await cache.put('map',new Response(JSON.stringify({at:Date.now(),data})))}catch{}return data}
 if(ok(old?.data))return old.data;
 throw Error(globalThis.navigator?.onLine===false?'İnternet yoxdur və saxlanmış xəritə yoxdur.':'Xəritə yüklənmədi (api/map və data/map.json əlçatan deyil).')}
-export async function loadBuildings(){for(const u of['api/buildings','data/buildings.json'])try{const j=await(await fetch(u,{signal:AbortSignal.timeout(55000)})).json();if(Array.isArray(j.buildings))return j.buildings}catch{}return[]}
+export async function loadBuildings(){for(const u of['data/buildings.json','api/buildings'])try{const j=await(await fetch(u,{signal:AbortSignal.timeout(55000)})).json();if(Array.isArray(j.buildings))return j.buildings}catch{}return[]}
 // add satellite footprints only where OpenStreetMap has no building
 export function addBuildings(map,list){const box=g=>g.reduce((b,p)=>[Math.min(b[0],p.lat),Math.min(b[1],p.lon),Math.max(b[2],p.lat),Math.max(b[3],p.lon)],[90,180,-90,-180]);
 const mid=b=>[(b[0]+b[2])/2,(b[1]+b[3])/2],has=(b,[a,o])=>a>=b[0]&&a<=b[2]&&o>=b[1]&&o<=b[3];
