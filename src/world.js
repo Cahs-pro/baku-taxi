@@ -32,6 +32,9 @@ for(let i=1;i<pts.length;i++){const a=pts[i-1],b=pts[i];if(!inside(a)&&!inside(b
 const l=Math.hypot(b.x-a.x,b.z-a.z)||1,dx=(b.x-a.x)/l,dz=(b.z-a.z)/l,nx=-dz*w/2,nz=dx*w/2;
 for(const p of[a,b])for(let j=0;j<8;j++){const a0=j*Math.PI/4,a1=a0+Math.PI/4;tri(roads,[p.x,y,p.z],[p.x+Math.cos(a1)*w/2,y,p.z+Math.sin(a1)*w/2],[p.x+Math.cos(a0)*w/2,y,p.z+Math.sin(a0)*w/2],c)}
 const q=[[a.x+nx,y,a.z+nz],[b.x+nx,y,b.z+nz],[b.x-nx,y,b.z-nz],[a.x-nx,y,a.z-nz]];tri(roads,q[0],q[1],q[2],c);tri(roads,q[0],q[2],q[3],c);
+if(!foot){const quad=(d0,d1,half,yy,col)=>{const p=(d,o)=>[a.x+dx*d-dz*o,yy,a.z+dz*d+dx*o];tri(roads,p(d0,-half),p(d1,-half),p(d1,half),col);tri(roads,p(d0,-half),p(d1,half),p(d0,half),col)};
+if(t.highway!=='service')quad(0,l,w/2+2,.035,new T.Color('#a8a296'));
+if(w>=6)for(let d=3;d+3<l;d+=7)quad(d,d+3,.08,y+.004,new T.Color('#e8e6de'))}
 if(foot)continue;lines.push([a,b,w]);const A=node(e.geometry[i-1]),B=node(e.geometry[i]);
 const d=direction(t);if(d>=0)A.e.push([B,l,t.name]);if(d<=0)B.e.push([A,l,t.name]);
 if(main||t.highway==='residential')for(let d=18;d<l;d+=36)lamp.list.push([a.x+dx*d+nx*1.3,a.z+dz*d+nz*1.3,Math.atan2(-nx,-nz)])}}

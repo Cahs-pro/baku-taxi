@@ -1,0 +1,4 @@
+- KayKit City Builder Bits (buildings, cars, street props): CC0, https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0
+- Kenney Starter Kit Racing (engine, skid, impact sounds): CC0, https://github.com/KenneyNL/Starter-Kit-Racing
+- Three.js: MIT. Rapier 3D (@dimforge/rapier3d-compat 0.21.0): Apache-2.0, see lib/LICENSE.rapier
+- Map data: © OpenStreetMap contributors, ODbL

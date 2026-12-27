@@ -1,5 +1,6 @@
 import*as T from'../lib/three.module.min.js';import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';import{RoomEnvironment}from'../lib/environments/RoomEnvironment.js';import{makeCar}from'./car.js';import{loadWorld,route}from'./world.js';import{parseSave}from'./core.js';
 import{person as human,interior,life,sounds,collide}from'./extra.js';
+import RAPIER from'../lib/rapier.es.js';import{createPhysics}from'./physics.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
 const stores=[sdk?.data];try{stores.push(localStorage)}catch{}
@@ -13,10 +14,12 @@ const cam=new T.PerspectiveCamera(65,1,.1,900),resize=()=>{R.setSize(innerWidth,
 scene.add(new T.HemisphereLight('#fff','#776a55',2));const sun=new T.DirectionalLight('#fff1d0',1.8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(sun,sun.target);
 const ground=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.MeshLambertMaterial({color:'#aaa18c'}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 const C=makeCar();scene.add(C.car);
-let W;try{sdk?.game.loadingStart();W=await loadWorld(scene)}catch(e){$('msg').textContent=e.message;const b=$('resume');b.textContent='Yenidən cəhd et';b.hidden=false;b.onclick=()=>location.reload();throw e}finally{sdk?.game.loadingStop()}
+let W;try{sdk?.game.loadingStart();await RAPIER.init();W=await loadWorld(scene)}catch(e){$('msg').textContent=e.message;const b=$('resume');b.textContent='Yenidən cəhd et';b.hidden=false;b.onclick=()=>location.reload();throw e}finally{sdk?.game.loadingStop()}
 const pos=new T.Vector2(),vel=new T.Vector2();let h=0,steer=0,gear=1,dir=1,rpm=800,roll=0,pitch=0,spin=0;
 const nearest=(x,z)=>(W.core.length?W.core:W.nodes).reduce((a,n)=>Math.hypot(n.x-x,n.z-z)<Math.hypot(a.x-x,a.z-z)?n:a);
-function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(m)h=Math.atan2(m.x-n.x,m.z-n.z);vel.set(0,0)}reset();
+const phys=createPhysics(RAPIER,[...new Map([...W.grid.values()].flat().map(g=>[g[0].x+','+g[0].z+','+g[1].x+','+g[1].z,g])).values(),...[[-640,-600],[640,-600],[640,600],[-640,600]].map((p,i,c)=>[p,c[(i+1)%4]].map(([x,z])=>({x,z})))]);
+function sync(){const s=phys.state();pos.set(s.x,s.z);vel.set(s.vx,s.vz);h=s.h;return s}
+function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(m)h=Math.atan2(m.x-n.x,m.z-n.z);vel.set(0,0);phys.reset(pos.x,pos.y,h)}reset();
 const keys={};let paused=true,career=false,view=0,job=null,audio,osc,gain,horn;
 const person=human('#b0413e');person.visible=false;scene.add(person);
 const hero=human('#1f5f4a');hero.visible=false;scene.add(hero);let foot=false,fh=0,step_=0,snd;const me=new T.Vector2();
@@ -55,26 +58,17 @@ if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR'&&!foot)reset();
 if(e.code==='KeyF'){if(!foot&&vel.length()<.6){foot=true;fh=h;me.set(pos.x+Math.cos(h)*2,pos.y-Math.sin(h)*2);vel.set(0,0);hero.position.set(me.x,0,me.y);hero.visible=true}else if(foot&&me.distanceTo(pos)<4){foot=false;hero.visible=false}}if(e.code==='KeyM')$('mm').hidden^=1;
 if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;persist();line.visible=false;retry=setTimeout(newJob,3000)}}});
 function step(dt){
-if(foot){const go=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),turn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);fh+=turn*2.6*dt;me.x+=Math.sin(fh)*go*2.6*dt;me.y+=Math.cos(fh)*go*2.6*dt;collide(W.grid,me,.4);step_+=go*dt*9;hero.walk(go?step_:0);hero.position.set(me.x,0,me.y);hero.rotation.y=fh;snd?.run(800,0,false);return}
-const up=keys.KeyW||keys.ArrowUp,down=keys.KeyS||keys.ArrowDown,f=new T.Vector2(Math.sin(h),Math.cos(h)),r=new T.Vector2(-f.y,f.x);
-let v=vel.dot(f),lat=vel.dot(r);
-if(Math.abs(v)<.5){if(down&&!up)dir=-1;if(up)dir=1}
+if(foot){const go=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),turn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);fh+=turn*2.6*dt;me.x+=Math.sin(fh)*go*2.6*dt;me.y+=Math.cos(fh)*go*2.6*dt;collide(W.grid,me,.4);step_+=go*dt*9;hero.walk(go?step_:0);hero.position.set(me.x,0,me.y);hero.rotation.y=fh;snd?.run(800,0,false);phys.step({brake:1});sync();return}
+const up=keys.KeyW||keys.ArrowUp,down=keys.KeyS||keys.ArrowDown,v=phys.state().speed;
+if(Math.abs(v)<.7){if(down&&!up)dir=-1;if(up&&!down)dir=1}
 const throttle=(dir>0?up:down)?1:0,brake=(dir>0?down:up)?1:0,ratio=dir>0?[3.98,2.39,1.46,1][gear-1]:4.2;
 rpm+=((Math.max(800+throttle*700,Math.abs(v)/.32*ratio*3.6*9.55))-rpm)*Math.min(1,dt*8);
 if(dir>0&&rpm>2600+throttle*2000&&gear<4)gear++;else if(rpm<1600&&gear>1)gear--;
-let F=dir*throttle*(rpm<5200?190:0)*ratio*3.6*.88/.32-.42*v*Math.abs(v);
-const resist=(brake*9000+(keys.Space?5000:0)+210+(throttle?0:350))/1400*dt;
-const old=v;v+=F/1400*dt;v=Math.sign(v)*Math.max(0,Math.abs(v)-resist);
+const force=rpm<5200&&!(dir<0&&v<-9)?dir*throttle*phys.profile.torque*ratio*3.6*.88/.32:0;
 const input=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);
 steer+=(input*.6/(1+Math.abs(v)/13)-steer)*Math.min(1,dt*(input?4:7));
-let yaw=v*Math.tan(steer)/2.8;const max=(keys.Space?11:7.5)/Math.max(Math.abs(v),1);yaw=T.MathUtils.clamp(yaw,-max,max);
-h+=yaw*dt;lat*=Math.exp(-(keys.Space?1.5:9)*dt);
-vel.copy(f).multiplyScalar(v).addScaledVector(r,lat);pos.addScaledVector(vel,dt);pos.x=T.MathUtils.clamp(pos.x,-640,640);pos.y=T.MathUtils.clamp(pos.y,-600,600);
-for(const o of[1.6,0,-1.6]){const x=pos.x+f.x*o,z=pos.y+f.y*o;for(const[a,b]of W.grid.get(Math.floor(x/20)+','+Math.floor(z/20))||[]){const dx=b.x-a.x,dz=b.z-a.z,t=T.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1),nx=x-a.x-dx*t,nz=z-a.z-dz*t,d=Math.hypot(nx,nz);
-if(d<1&&d>.001){const n=new T.Vector2(nx/d,nz/d);pos.addScaledVector(n,1-d);const into=vel.dot(n);if(into<-3)snd?.hit();if(into<0)vel.addScaledVector(n,-into*1.2)}}}
-for(const c of town.cars){const dx=pos.x-c.mesh.position.x,dz=pos.y-c.mesh.position.z,d=Math.hypot(dx,dz);if(d<2.8&&d>.01){pos.x+=dx/d*(2.8-d);pos.y+=dz/d*(2.8-d);if(vel.length()>2)snd?.hit();vel.multiplyScalar(.9)}}
-save.km+=Math.abs(v)*dt/1000;
-roll+=(yaw*v*.006-roll)*Math.min(1,dt*6);pitch+=(-(v-old)/dt*.004-pitch)*Math.min(1,dt*5);spin+=v/.33*dt;
+if(phys.step({force,brake:brake||(throttle?0:.05),hand:!!keys.Space,steer}))snd?.hit();
+sync();save.km+=Math.abs(v)*dt/1000;
 C.tail.emissiveIntensity=brake||keys.Space?2:.15;C.rev.emissiveIntensity=dir<0?1.5:0;
 snd?.run(rpm,throttle,keys.Space&&Math.abs(v)>5);horn.gain.value=keys.KeyH?.08:0}
 const mm=$('mm').getContext('2d');
@@ -86,10 +80,10 @@ mm.restore();mm.fillStyle='#e8a93a';mm.beginPath();mm.moveTo(110,101);mm.lineTo(
 const look=new T.Vector3();let last=performance.now(),acc=0,tick=0;
 R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
 if(!paused)for(acc+=dt;acc>1/120;acc-=1/120)step(1/120);
-C.car.position.set(pos.x,0,pos.y);C.car.rotation.y=h;C.body.rotation.set(pitch,0,roll);C.wheel.rotation.z=-steer*5;
-for(const w of C.wheels){w.r.rotation.x=spin;if(w.front)w.h.rotation.y=steer}
+phys.setProfile(useKK?0:1);const st=phys.state();C.car.position.set(st.x,st.y,st.z);C.car.quaternion.copy(st.q);C.wheel.rotation.z=-steer*5;
+C.wheels.forEach((w,i)=>{const s=phys.wheel(i);w.h.position.y=s.y;w.r.rotation.x=s.rot;if(i<2)w.h.rotation.y=steer});
 const fp=view===2&&!foot,show=!!kk&&useKK;low.visible=show&&!fp;for(const p of hi)p.visible=!show&&!fp;inner.group.visible=fp;inner.wheel.rotation.z=-steer*4;
-if(!paused)town.update(dt,pos);kk?.forEach((w,i)=>{w.rotation.order='YXZ';w.rotation.x=spin;w.rotation.y=i<2?steer:0});
+if(!paused){town.update(dt,pos);phys.npcs(town.cars.map(c=>({x:c.mesh.position.x,z:c.mesh.position.z,h:c.mesh.rotation.y})))}kk?.forEach((w,i)=>{w.rotation.order='YXZ';const s=phys.wheel([1,0,3,2][i]);w.userData.y??=w.position.y;w.position.y=w.userData.y+(s.y-.33)/low.children[0].scale.y;w.rotation.x=s.rot;w.rotation.y=i<2?steer:0});
 C.car.updateMatrixWorld();
 const at=(x,y,z)=>C.car.localToWorld(new T.Vector3(x,y,z));
 if(foot){cam.position.lerp(new T.Vector3(me.x-Math.sin(fh)*4,2.6,me.y-Math.cos(fh)*4),1-Math.exp(-6*dt));look.set(me.x,1.3,me.y)}

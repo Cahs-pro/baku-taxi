@@ -1,0 +1,15 @@
+import fs from 'node:fs';import os from 'node:os';import assert from 'node:assert/strict';
+const tmp=os.tmpdir()+'/rapier-test.mjs';fs.copyFileSync('lib/rapier.es.js',tmp);const R=(await import(tmp)).default;await R.init();
+const{createPhysics}=await import('data:text/javascript,'+encodeURIComponent(fs.readFileSync('src/physics.js','utf8')));
+const run=(p,sec,i={})=>{for(let k=0;k<sec*120;k++)p.step(i);return p.state()};
+const make=(walls=[])=>{const p=createPhysics(R,walls);p.reset(0,0,0);run(p,1,{brake:1});return p};
+let fail=0;const t=(n,f)=>{try{const note=f()||'';console.log('PASS',n,note)}catch(e){fail++;console.log('FAIL',n,e.message)}};
+t('rests level on suspension',()=>{const s=make().state();assert(Math.abs(s.y)<.15&&s.up>.99,`y=${s.y}`);return`y=${s.y.toFixed(3)}`});
+t('accelerates forward',()=>{const s=run(make(),5,{force:6000});assert(s.z>20&&s.speed>10&&Math.abs(s.x)<1,JSON.stringify([s.x,s.z,s.speed]));return`${(s.speed*3.6).toFixed(0)} km/h after 5 s`});
+t('brakes to a stop',()=>{const p=make();run(p,4,{force:6000});const a=p.state(),b=run(p,4,{brake:1});assert(Math.abs(b.speed)<.5,b.speed);return`${(b.z-a.z).toFixed(1)} m`});
+t('reverses',()=>assert(run(make(),3,{force:-4000}).speed<-3));
+t('steers left (+x) for positive angle',()=>{const p=make();run(p,3,{force:5000});const s=run(p,1,{force:2000,steer:.2});assert(s.h>.15&&s.x>0&&s.up>.9,`h=${s.h} x=${s.x}`)});
+t('handbrake slides more than grip',()=>{const slip=hand=>{const p=make();run(p,4,{force:6000});const s=run(p,.8,{steer:.35,hand});return Math.abs(Math.atan2(s.vx*Math.cos(s.h)-s.vz*Math.sin(s.h),s.speed))};const a=slip(false),b=slip(true);assert(b>a*1.3,`${a} ${b}`);return`slip ${a.toFixed(2)} -> ${b.toFixed(2)} rad`});
+t('wall stops the car',()=>{const p=make([[{x:-9,z:30},{x:9,z:30}]]);const s=run(p,6,{force:6000});assert(s.z<28.5,s.z)});
+t('rolled car recovers',()=>{const p=make();p.body.setRotation({x:0,y:0,z:1,w:0},true);assert(run(p,4,{brake:1}).up>.9)});
+process.exit(fail?1:0);
