@@ -45,12 +45,12 @@ const spawn=(mesh,speed,off,car)=>{const a=pick(car?W.core:W.nodes);if(!a)return
 for(let i=0;i<34;i++)spawn(person(pick(['#b33','#276','#ddd','#444','#c80','#568']),pick(['#222','#345','#654'])),1.1+Math.random()*.5,i%2?5:-5,false);
 for(const n of['sedan','hatchback','stationwagon','police'])new GLTFLoader().loadAsync(`assets/city/car_${n}.gltf`).then(({scene:m})=>{const b=new T.Box3().setFromObject(m),f=4.4/(b.max.z-b.min.z);m.scale.setScalar(f);for(let i=0;i<(n==='police'?1:4);i++){const g=new T.Group(),c=m.clone();c.position.y=-b.min.y*f;g.add(c);spawn(g,6+Math.random()*3,1.9,true)}}).catch(()=>{const g=new T.Group();box(g,1.8,1,4.2,M("#888"),0,.8,0,.2);spawn(g,6,1.9,true)});
 let time=0;const goal=new T.Vector3();
-return{cars,update(dt,player){time+=dt;signals.update(time);for(const o of agents){const dx=o.b.x-o.a.x,dz=o.b.z-o.a.z,d=Math.hypot(dx,dz)||1,fx=dx/d,fz=dz/d,p=o.mesh.position;
-let v=o.speed;if(o.car){const block=[player,...cars.filter(c=>c!==o).map(c=>({x:c.mesh.position.x,y:c.mesh.position.z,red:c.red}))].find(q=>{const x=q.x-p.x,z=q.y-p.z,ahead=x*fx+z*fz;return ahead>0&&ahead<8&&Math.abs(z*fx-x*fz)<2});const left=d-o.s,light=left<11&&left>3&&signals.stop(o.a,o.b,fx,fz);o.red=light||!!block?.red;o.wait=block&&!o.red?o.wait+dt:0;if(o.red||(block&&o.wait<6))v=0}
+return{cars,near(p,r){let best;for(const o of agents){const d=Math.hypot(o.mesh.position.x-p.x,o.mesh.position.z-p.y);if(!o.car&&d<r){r=d;best=o}}return best},update(dt,player){time+=dt;signals.update(time);for(const o of agents){const dx=o.b.x-o.a.x,dz=o.b.z-o.a.z,d=Math.hypot(dx,dz)||1,fx=dx/d,fz=dz/d,p=o.mesh.position;
+let v=o.talk?0:o.speed;if(o.car){const block=[player,...cars.filter(c=>c!==o).map(c=>({x:c.mesh.position.x,y:c.mesh.position.z,red:c.red}))].find(q=>{const x=q.x-p.x,z=q.y-p.z,ahead=x*fx+z*fz;return ahead>0&&ahead<8&&Math.abs(z*fx-x*fz)<2});const left=d-o.s,light=left<11&&left>3&&signals.stop(o.a,o.b,fx,fz);o.red=light||!!block?.red;o.wait=block&&!o.red?o.wait+dt:0;if(o.red||(block&&o.wait<6))v=0}
 o.s+=v*dt;if(o.s>d){o.s=0;o.prev=o.a;o.a=o.b;o.b=next(o.a,o.prev,o.car)}
 goal.set(o.a.x+fx*o.s-fz*o.off,0,o.a.z+fz*o.s+fx*o.off);p.lerp(goal,Math.min(1,dt*6));
 const turn=Math.atan2(fx,fz)-o.mesh.rotation.y;o.mesh.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*Math.min(1,dt*6);
-o.mesh.visible=Math.hypot(p.x-player.x,p.z-player.y)<160;if(!o.car)o.mesh.walk(time*v*5+o.off)}}}}
+if(o.talk)o.mesh.rotation.y=Math.atan2(player.x-p.x,player.z-p.y);o.mesh.visible=Math.hypot(p.x-player.x,p.z-player.y)<160;if(!o.car)o.mesh.walk(v?time*v*5+o.off:0)}}}}
 export function sounds(ctx){
 const make=(name,loop)=>{const gain=ctx.createGain();gain.gain.value=0;gain.connect(ctx.destination);const o={gain,buf:null,src:null};fetch(`assets/audio/${name}.ogg`).then(r=>r.arrayBuffer()).then(b=>ctx.decodeAudioData(b)).then(b=>{o.buf=b;if(loop){o.src=ctx.createBufferSource();o.src.buffer=b;o.src.loop=true;o.src.connect(gain);o.src.start()}}).catch(()=>{});return o};
 const e=make('engine',true),k=make('skid',true),h=make('impact');let last=0;

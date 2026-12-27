@@ -24,9 +24,15 @@ try:
   check('broken SDK data falls back to localStorage',pg.evaluate("JSON.parse(localStorage.bakutaxi).km")>0)
   pg.click('#resume');time.sleep(1);check('Davam et resumes',vis and not pg.is_visible('#menu') and pg.evaluate('log.join()')=='L+,L-,G+,G-,G+')
   pg.keyboard.press('Escape');pg.keyboard.press('Escape');check('Esc also resumes',not pg.is_visible('#menu'))
+  pg.click('#resume') if pg.is_visible('#resume') else None
+  pg.evaluate("import('/src/chat.js').then(m=>{window.c=m.createChat({ctx:()=>({x:0,z:0,places:[],clock:'10:00'}),canSpeak:()=>false});c.open({name:'Aysel',turns:0})})")
+  pg.fill('#chat input >> nth=-1','salam, saat neçədir?');pg.press('#chat input >> nth=-1','Enter');check('chat answers typed text','10:00' in pg.inner_text('#chat >> nth=-1'))
+  pg.evaluate('c.close()')
+  for _ in range(4):pg.keyboard.press('t')
+  time.sleep(2);pg.screenshot(path='/tmp/n.png');check('night without errors',not pg.errors)
   for w in(320,375):
    pg=page(viewport={'width':w,'height':640},has_touch=True,is_mobile=True);pg.wait_for_selector('#free:enabled',timeout=60000);pg.tap('#career')
    r=pg.eval_on_selector_all('#t button','a=>a.map(e=>e.getBoundingClientRect().toJSON())')
    over=any(a['left']<c['right']-.5 and c['left']<a['right']-.5 and a['top']<c['bottom']-.5 and c['top']<a['bottom']-.5 for i,a in enumerate(r) for c in r[i+1:])
-   check(f'{w}px: 14 touch buttons, on screen, no overlap',len(r)==14 and not over and all(x['left']>=0 and x['right']<=w for x in r));pg.screenshot(path='/tmp/mob.png');print(pg.errors)
+   check(f'{w}px: 15 touch buttons, on screen, no overlap',len(r)==15 and not over and all(x['left']>=0 and x['right']<=w for x in r));pg.screenshot(path='/tmp/mob.png');print(pg.errors)
 finally:s.kill()

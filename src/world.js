@@ -6,14 +6,14 @@ export{route}from'./core.js';
 export async function loadWorld(scene){
 const els=(await loadMap()).elements,O={lat:40.4002,lon:49.9448},k=111320*Math.cos(O.lat*Math.PI/180),UP=new T.Vector3(0,1,0);
 const P=p=>({x:(p.lon-O.lon)*k,z:-(p.lat-O.lat)*110540}),inside=p=>Math.abs(p.x)<620&&Math.abs(p.z)<580;
-const buf=()=>({p:[],u:[],c:[]}),roads=buf(),walls=buf(),roofs=buf(),ground=buf(),nodes=new Map(),grid=new Map(),lines=[],areas=[],paths=[];
+const buf=()=>({p:[],u:[],c:[]}),roads=buf(),walls=buf(),roofs=buf(),ground=buf(),nodes=new Map(),grid=new Map(),lines=[],areas=[],paths=[],places=[];
 const v=(b,x,y,z,u=0,w=0,c)=>{b.p.push(x,y,z);b.u.push(u,w);b.c.push(c.r,c.g,c.b)};
 const tri=(b,a,d,e,c)=>{for(const q of[a,d,e])v(b,q[0],q[1],q[2],q[3],q[4],c)};
 const flat=(b,pts,y,c)=>{for(const f of T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(p.x,p.z)),[]))tri(b,...f.map(i=>[pts[i].x,y,pts[i].z]),c)};
 const node=p=>{const id=p.lat+','+p.lon;if(!nodes.has(id))nodes.set(id,{...P(p),e:[]});return nodes.get(id)};
 const M4=(x,y,z,r,sx,sy=sx,sz=sx)=>new T.Matrix4().compose(new T.Vector3(x,y,z),new T.Quaternion().setFromAxisAngle(UP,r),new T.Vector3(sx,sy,sz));
 const mesh=(geo,col,x,y,z)=>{const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:col}));m.position.set(x,y,z);scene.add(m)};
-const label=(text,x,y,z)=>{const c=document.createElement('canvas');c.width=512;c.height=64;const g=c.getContext('2d');g.fillStyle='#14181c';g.fillRect(0,0,512,64);g.fillStyle='#fff';g.font='30px Arial';g.textAlign='center';g.fillText(text,256,43,500);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.position.set(x,y,z);s.scale.set(14,1.75,1);scene.add(s)};
+const label=(text,x,y,z)=>{places.push([text,x,z]);const c=document.createElement('canvas');c.width=512;c.height=64;const g=c.getContext('2d');g.fillStyle='#14181c';g.fillRect(0,0,512,64);g.fillStyle='#fff';g.font='30px Arial';g.textAlign='center';g.fillText(text,256,43,500);const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c)}));s.position.set(x,y,z);s.scale.set(14,1.75,1);scene.add(s)};
 const load=async name=>{try{const g=(await new GLTFLoader().loadAsync(`assets/city/${name}.gltf`)).scene;g.updateMatrixWorld(true);let o;g.traverse(n=>{if(n.isMesh&&!o)o=n});const geo=o.geometry.clone().applyMatrix4(o.matrixWorld);geo.computeBoundingBox();const bb=geo.boundingBox,s=bb.getSize(new T.Vector3()),c=bb.getCenter(new T.Vector3());geo.translate(-c.x,-bb.min.y,-c.z);return{geo,s,mat:new T.MeshLambertMaterial({map:o.material.map}),list:[]}}catch(e){console.warn(name,e);return{missing:true,list:[]}}};
 const models=await Promise.all([...'ABCDEFGH'].map(n=>load(`building_${n}_withoutBase`))),[lamp,bench,bush]=await Promise.all(['streetlight','bench','bush'].map(load));
 const trees=[],shops=els.filter(e=>e.type==='node'&&e.tags?.shop).map(P);
@@ -81,4 +81,4 @@ inst(new T.IcosahedronGeometry(1.7,1),new T.MeshLambertMaterial({color:'#4f8a3c'
 const win=document.createElement('canvas');win.width=win.height=64;const g=win.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,64,64);g.fillStyle='#48596b';g.fillRect(16,14,32,34);g.fillStyle='#eee';g.fillRect(31,14,2,34);g.fillStyle='#777';g.fillRect(10,48,44,5);
 const wt=new T.CanvasTexture(win);wt.wrapS=wt.wrapT=T.RepeatWrapping;wt.colorSpace=T.SRGBColorSpace;
 for(const[b,map]of[[ground],[roads],[walls,wt],[roofs]]){const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(b.p,3));G.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));G.setAttribute('color',new T.Float32BufferAttribute(b.c,3));G.computeVertexNormals();const m=new T.Mesh(G,new T.MeshLambertMaterial({vertexColors:true,map:map||null,side:T.DoubleSide}));m.receiveShadow=true;scene.add(m)}
-const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),signals:els.filter(e=>e.tags?.highway==='traffic_signals').map(P),grid,lines,areas}}
+const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),places,lamps:lamp.list.filter(([x,z])=>!onRoad(x,z,.3)),lampH:(lamp.s?.y||1)*5,signals:els.filter(e=>e.tags?.highway==='traffic_signals').map(P),grid,lines,areas}}

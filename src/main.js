@@ -2,6 +2,7 @@ import*as T from'../lib/three.module.min.js';import{GLTFLoader}from'../lib/loade
 import{person as human,interior,life,lights,sounds,collide}from'./extra.js';
 import RAPIER from'../lib/rapier.es.js';import{createPhysics}from'./physics.js';
 import{junctions}from'./city.js';
+import{createSky}from'./sky.js';import{createChat}from'./chat.js';import{newNpc}from'./dialog.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
 const stores=[sdk?.data];try{stores.push(localStorage)}catch{}
@@ -12,7 +13,7 @@ const R=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'})
 const scene=new T.Scene();scene.background=new T.Color('#a9c9e4');scene.fog=new T.Fog('#a9c9e4',150,650);
 scene.environment=new T.PMREMGenerator(R).fromScene(new RoomEnvironment(),.04).texture;
 const cam=new T.PerspectiveCamera(65,1,.1,900),resize=()=>{R.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize=resize;resize();
-scene.add(new T.HemisphereLight('#fff','#776a55',2));const sun=new T.DirectionalLight('#fff1d0',1.8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(sun,sun.target);
+const hemi=new T.HemisphereLight('#fff','#776a55',2);scene.add(hemi);const sun=new T.DirectionalLight('#fff1d0',1.8);sun.castShadow=true;Object.assign(sun.shadow.camera,{left:-20,right:20,top:20,bottom:-20});scene.add(sun,sun.target);
 const ground=new T.Mesh(new T.PlaneGeometry(4000,4000),new T.MeshLambertMaterial({color:'#aaa18c'}));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
 const C=makeCar();scene.add(C.car);
 let W;try{sdk?.game.loadingStart();await RAPIER.init();W=await loadWorld(scene)}catch(e){$('msg').textContent=e.message;const b=$('resume');b.textContent='Yenidən cəhd et';b.hidden=false;b.onclick=()=>location.reload();throw e}finally{sdk?.game.loadingStop()}
@@ -35,7 +36,7 @@ if(!audio){audio=new AudioContext();const mk=(type,f)=>{const o=audio.createOsci
 let playing=false,muted=false;
 function sound(){if(audio)muted||paused||document.hidden?audio.suspend():audio.resume()}
 function setPaused(p){paused=p;if(p){for(const k in keys)keys[k]=false;persist()}if(playing===p){playing=!p;try{playing?sdk?.game.gameplayStart():sdk?.game.gameplayStop()}catch{}}sound()}
-function pause(){setPaused(true);$('resume').hidden=false;$('menu').style.display='';$('msg').textContent='Pauza'}
+function pause(){chat.close();setPaused(true);$('resume').hidden=false;$('menu').style.display='';$('msg').textContent='Pauza'}
 function resume(){$('menu').style.display='none';setPaused(false)}
 $('resume').onclick=resume;
 try{const apply=s=>{muted=!!s?.muteAudio;sound()};apply(sdk?.game.settings);sdk?.game.addSettingsChangeListener(apply)}catch{}
@@ -53,8 +54,8 @@ new GLTFLoader().loadAsync('assets/city/car_taxi.gltf').then(({scene:o})=>{const
 $('free').onclick=()=>{start(false);openMap()};$('career').onclick=()=>start(true);
 for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>!paused&&pause());
-addEventListener('keydown',e=>{if(/Space|Arrow/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
-if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;setPaused(false)}return}if(e.code==='KeyV')useKK=!useKK;if(e.code==='Escape')return paused?($('resume').hidden||resume()):pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(/Space|Arrow/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
+if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;setPaused(false)}return}if(e.code==='KeyG'){e.preventDefault();return talk()}if(e.code==='KeyT')sky.skip();if(e.code==='KeyV')useKK=!useKK;if(e.code==='Escape')return paused?($('resume').hidden||resume()):pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
 if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR'&&!foot)reset();
 if(e.code==='KeyF'){if(!foot&&vel.length()<.6){foot=true;fh=h;me.set(pos.x+Math.cos(h)*2,pos.y-Math.sin(h)*2);vel.set(0,0);hero.position.set(me.x,0,me.y);hero.visible=true}else if(foot&&me.distanceTo(pos)<4){foot=false;hero.visible=false}}if(e.code==='KeyM')$('mm').hidden^=1;
 if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;persist();line.visible=false;retry=setTimeout(newJob,3000)}}});
@@ -78,7 +79,14 @@ const seg=(a,b,w,c)=>{mm.strokeStyle=c;mm.lineWidth=w;mm.beginPath();mm.moveTo(a
 for(const[a,b,w]of W.lines)if(Math.abs(a.x-pos.x)<220&&Math.abs(a.z-pos.y)<220)seg(a,b,w*.7,'#999');
 if(career&&job?.path){for(let i=1;i<job.path.length;i++)seg(job.path[i-1][0],job.path[i][0],5,'#1cf');mm.fillStyle='#f33';mm.beginPath();mm.arc(job.goal.x,job.goal.z,8,0,7);mm.fill()}
 mm.restore();mm.fillStyle='#e8a93a';mm.beginPath();mm.moveTo(110,101);mm.lineTo(116,118);mm.lineTo(104,118);mm.fill()}
-const look=new T.Vector3();let last=performance.now(),acc=0,tick=0;
+const look=new T.Vector3();
+const sky=createSky(scene,sun,hemi,C.car,W.lamps,W.lampH);let talking,seed=0,rider;
+const chat=createChat({canSpeak:()=>!muted,onClose:()=>{if(talking){talking.talk=false;talking=null}},
+ctx:()=>{const p=foot?me:pos;return{x:p.x,z:p.y,places:W.places,clock:sky.clock(),night:sky.night,passenger:!!job?.ride&&!talking,left:job?.len}}});
+function talk(){const o=town.near(foot?me:pos,foot?5:9);for(const k in keys)keys[k]=false;
+if(o&&(foot||vel.length()<1)){talking=o;o.talk=true;chat.open(o.npc??=newNpc(seed++))}else if(career&&job?.ride){if(rider?.job!==job)rider={job,npc:newNpc(seed++)};chat.open(rider.npc)}
+else{$('job').hidden=false;$('job').textContent='Yaxınlıqda danışmağa adam yoxdur (maşındasınızsa, dayanın).';setTimeout(()=>$('job').hidden=!career,2500)}}
+let last=performance.now(),acc=0,tick=0;
 R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
 if(!paused)for(acc+=dt;acc>1/120;acc-=1/120)step(1/120);
 phys.setProfile(useKK?0:1);const st=phys.state();C.car.position.set(st.x,st.y,st.z);C.car.quaternion.copy(st.q);C.wheel.rotation.z=-steer*5;
@@ -91,7 +99,8 @@ if(foot){cam.position.lerp(new T.Vector3(me.x-Math.sin(fh)*4,2.6,me.y-Math.cos(f
 else if(view===2){cam.position.copy(at(.4,1.38,-.22));look.copy(at(.34,1.05,2))}
 else{const a=view===3?now/4000:h,d=view===1?5.5:view===3?7:8.5+vel.length()*.05;cam.position.lerp(new T.Vector3(pos.x-Math.sin(a)*d,view===1?2.2:3.2,pos.y-Math.cos(a)*d),1-Math.exp(-6*dt));look.copy(at(0,1,0))}
 cam.lookAt(look);sun.position.set(pos.x+20,40,pos.y+15);sun.target.position.set(pos.x,0,pos.y);
-if(tick++%6===0){draw();inner.draw(vel.length()*3.6,rpm,dir<0?'R':'D'+gear);$('hud').textContent=`${Math.round(vel.length()*3.6)} km/saat · ${Math.round(rpm)} dövr/dəq · ${paused?'P':dir<0?'R':'D'+gear} · ${save.money.toFixed(2)} ₼`;
+sky.update(paused?0:dt);
+if(tick++%6===0){draw();inner.draw(vel.length()*3.6,rpm,dir<0?'R':'D'+gear);$('hud').textContent=`${sky.clock()} · ${Math.round(vel.length()*3.6)} km/saat · ${Math.round(rpm)} dövr/dəq · ${paused?'P':dir<0?'R':'D'+gear} · ${save.money.toFixed(2)} ₼`;
 if(career&&job){if(tick%180===1)plan();const p=job.path;let turn='';if(p)for(let i=1;i<p.length-1;i++){const a=p[i-1][0],b=p[i][0],c=p[i+1][0],d=Math.atan2(Math.sin(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)),Math.cos(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)));if(Math.abs(d)>.7){turn=`${Math.round(Math.hypot(b.x-pos.x,b.z-pos.y))} m sonra ${d>0?'sola':'sağa'} ${p[i][1]||''}`;break}}
 $('job').textContent=`${job.ride?'Sərnişini təyinata aparın':'Sərnişini götürün'} — ${Math.round(job.len||0)} m. ${turn} (dayanıb E basın)`}}
 R.render(scene,cam)});

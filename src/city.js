@@ -17,3 +17,4 @@ let gap=Infinity,rot=0;for(const[a,b,rw]of roads){const g=toSeg(x,z,a,b)-rw/2;if
 if(gap<r+3||blockers.some(p=>inPoly(x,z,p)||p.some((a,k)=>toSeg(x,z,a,p.at(k-1))<r+1)))continue;
 out.push({x,z,w,d,rot,h:6+(seed>>>12)%5*3,seed,shop:shopZones.some(p=>inPoly(x,z,p))})}
 return out}
+export const daylight=h=>Math.max(0,Math.min(1,Math.sin((h-6)/12*Math.PI)*2.5+.2));
