@@ -60,7 +60,9 @@ if(!col)continue;flat(ground,pts,pitch?.03:green?.022:.012,new T.Color(col));are
 if(t.name)label(t.name,cx,t.leisure==='stadium'?16:5,cz);
 if(pitch){const l=new T.LineLoop(new T.BufferGeometry().setFromPoints(pts.map(p=>new T.Vector3(p.x,.05,p.z))),new T.LineBasicMaterial({color:'#fff'}));scene.add(l);
 if(dx*dz>5000)for(const p of[[x0-6,z0-6],[x0+dx+6,z0-6],[x0-6,z0+dz+6],[x0+dx+6,z0+dz+6]]){mesh(new T.CylinderGeometry(.3,.5,26),'#bbb',p[0],13,p[1]);mesh(new T.BoxGeometry(4,2,1),'#fff8d0',p[0],26,p[1])}}
-if(green)for(let i=0,n=Math.min(220,dx*dz/110);i<n;i++){const p={x:x0+Math.random()*dx,z:z0+Math.random()*dz};if(!within(p,pts)||onRoad(p.x,p.z,2))continue;
+if(green&&dx*dz>2500&&within({x:cx,z:cz},pts)&&!onRoad(cx,cz,7)){mesh(new T.CylinderGeometry(4,4.3,.6,28),'#cfc8b8',cx,.3,cz);mesh(new T.CylinderGeometry(3.5,3.5,.1,28),'#4aa3d8',cx,.63,cz);mesh(new T.CylinderGeometry(.3,.6,2.2,10),'#cfc8b8',cx,1.4,cz);mesh(new T.SphereGeometry(.7,10,8),'#bfe6ff',cx,2.8,cz);
+for(let k=0;k<36;k++){const a=k*Math.PI/18;mesh(new T.IcosahedronGeometry(.35),['#e0457b','#ffd23f','#d7263d'][k%3],cx+Math.cos(a)*6,.3,cz+Math.sin(a)*6);if(k%9===0)bench.list.push([cx+Math.cos(a)*8,cz+Math.sin(a)*8,-a-Math.PI/2])}}
+if(green)for(let i=0,n=Math.min(220,dx*dz/110);i<n;i++){const p={x:x0+Math.random()*dx,z:z0+Math.random()*dz};if(!within(p,pts)||onRoad(p.x,p.z,2)||Math.hypot(p.x-cx,p.z-cz)<9)continue;
 if(i%12===0)bench.list.push([p.x,p.z,i]);else if(i%5===0)bush.list.push([p.x,p.z,i]);else trees.push(p)}}
 for(const e of els)if(e.type==='node'){const p=P(e),t=e.tags||{};if(!inside(p))continue;
 if(t.natural==='tree')trees.push(p);

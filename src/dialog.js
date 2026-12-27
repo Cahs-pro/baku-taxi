@@ -1,6 +1,8 @@
+import{KB}from'./knowledge.js';
 // offline rule-based "mini AI" for Azerbaijani; works with or without diacritics
 export const norm=s=>s.toLocaleLowerCase('az').replace(/[əıöüğşç]/g,c=>'eiougsc'['əıöüğşç'.indexOf(c)]).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const NAMES=[['Rəşad',0],['Elvin',0],['Tural',0],['Murad',0],['Aysel',1],['Nigar',1],['Günel',1],['Leyla',1]];
+const norm2=k=>k.split('|').map(w=>norm(w)+(w.endsWith(' ')?' ':'')).join('|');
 export function newNpc(seed){const[name,female]=NAMES[seed%8];return{name,female,age:19+seed*7%40,job:['müəllimə','satıcı','tələbə','mühəndis','həkim','sürücü'][seed%6],turns:0}}
 const DIR=['şimalda','şimal-şərqdə','şərqdə','cənub-şərqdə','cənubda','cənub-qərbdə','qərbdə','şimal-qərbdə'];
 function where(ctx,re,what){let best,d=Infinity;for(const[t,x,z]of ctx.places)if(re.test(norm(t))){const q=Math.hypot(x-ctx.x,z-ctx.z);if(q<d){d=q;best=[t,x,z]}}
@@ -32,4 +34,6 @@ const RULES=[
 [/(hele|gorusenedek|hoscakal|\bbay\b|xudahafiz)/,n=>`Sağ olun${n.player?', '+n.player:''}, yaxşı yol!`]];
 export function reply(text,npc,ctx){const t=norm(text),out=[];
 for(const[re,answer]of RULES){const m=t.match(re);if(m){out.push(answer(npc,ctx,m));if(out.length===2)break}}
+if(!out.length){const sum=text.match(/(\d+)\s*([+\-*x])\s*(\d+)/);if(sum){const[,a,o,b]=sum;out.push(`${o==='+'?+a+ +b:o==='-'?a-b:a*b} edir.`)}
+else{let best,score=0;for(const[keys,...a]of KB){const n=(t+' ').match(new RegExp('\\b('+norm2(keys)+')','g'))?.length||0;if(n>score){score=n;best=a}}if(best)out.push(pick(npc,best))}}
 npc.turns++;return out.join(' ')||pick(npc,['Bağışlayın, tam başa düşmədim. Metro, park, saat və ya özüm haqqında soruşa bilərsiniz.','Maraqlıdır... Bunu bir az başqa cür deyin.','Bunu bilmirəm. Yolu soruşsanız, kömək edərəm.'])}

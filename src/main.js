@@ -3,6 +3,7 @@ import{person as human,interior,life,lights,sounds,collide}from'./extra.js';
 import RAPIER from'../lib/rapier.es.js';import{createPhysics}from'./physics.js';
 import{junctions}from'./city.js';
 import{createSky}from'./sky.js';import{createChat}from'./chat.js';import{newNpc}from'./dialog.js';
+import{human as model}from'./people.js';import{createVoice}from'./voice.js';import{LINES}from'./knowledge.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
 const stores=[sdk?.data];try{stores.push(localStorage)}catch{}
@@ -23,8 +24,8 @@ const phys=createPhysics(RAPIER,[...new Map([...W.grid.values()].flat().map(g=>[
 function sync(){const s=phys.state();pos.set(s.x,s.z);vel.set(s.vx,s.vz);h=s.h;return s}
 function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(m)h=Math.atan2(m.x-n.x,m.z-n.z);vel.set(0,0);phys.reset(pos.x,pos.y,h)}reset();
 const keys={};let paused=true,career=false,view=0,job=null,audio,osc,gain,horn;
-const person=human('#b0413e');person.visible=false;scene.add(person);
-const hero=human('#1f5f4a');hero.visible=false;scene.add(hero);let foot=false,fh=0,step_=0,snd;const me=new T.Vector2();
+const person=model(1,human('#b0413e'));person.visible=false;scene.add(person);
+const hero=model(4,human('#1f5f4a'));hero.visible=false;scene.add(hero);let foot=false,fh=0,step_=0,snd;const me=new T.Vector2();
 const inner=interior();C.car.add(inner.group);const town=life(scene,W,lights(scene,junctions(W.nodes,W.signals)));
 const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#1cf'}));line.frustumCulled=false;scene.add(line);
 function plan(){if(!job)return;const s=nearest(pos.x,pos.y);if(s===job.from&&job.goal===job.to)return;job.from=s;job.to=job.goal;const r=route(s,job.goal);job.path=r?.path;job.len=r?.len;line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints((r?.path||[]).map(([n])=>new T.Vector3(n.x,.3,n.z)))}
@@ -57,8 +58,8 @@ addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>!pau
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(/Space|Arrow/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
 if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;setPaused(false)}return}if(e.code==='KeyG'){e.preventDefault();return talk()}if(e.code==='KeyT')sky.skip();if(e.code==='KeyV')useKK=!useKK;if(e.code==='Escape')return paused?($('resume').hidden||resume()):pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
 if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR'&&!foot)reset();
-if(e.code==='KeyF'){if(!foot&&vel.length()<.6){foot=true;fh=h;me.set(pos.x+Math.cos(h)*2,pos.y-Math.sin(h)*2);vel.set(0,0);hero.position.set(me.x,0,me.y);hero.visible=true}else if(foot&&me.distanceTo(pos)<4){foot=false;hero.visible=false}}if(e.code==='KeyM')$('mm').hidden^=1;
-if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;persist();line.visible=false;retry=setTimeout(newJob,3000)}}});
+if(e.code==='KeyF'){if(!foot&&vel.length()<.6){foot=true;fh=h;me.set(pos.x+Math.cos(h)*2,pos.y-Math.sin(h)*2);vel.set(0,0);hero.position.set(me.x,0,me.y);hero.visible=true;const w=walker(12);if(w)bark('exit',w,3)}else if(foot&&me.distanceTo(pos)<4){foot=false;hero.visible=false;const w=walker(12);if(w)bark('enter',w,3)}}if(e.code==='KeyM')$('mm').hidden^=1;
+if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;bark('out',rider?.npc,0);persist();line.visible=false;retry=setTimeout(newJob,3000)}}});
 function step(dt){
 if(foot){const go=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),turn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);fh+=turn*2.6*dt;me.x+=Math.sin(fh)*go*2.6*dt;me.y+=Math.cos(fh)*go*2.6*dt;collide(W.grid,me,.4);step_+=go*dt*9;hero.walk(go?step_:0);hero.position.set(me.x,0,me.y);hero.rotation.y=fh;snd?.run(800,0,false);phys.step({brake:1});sync();return}
 const up=keys.KeyW||keys.ArrowUp,down=keys.KeyS||keys.ArrowDown,v=phys.state().speed;
@@ -69,7 +70,7 @@ if(dir>0&&rpm>2600+throttle*2000&&gear<4)gear++;else if(rpm<1600&&gear>1)gear--;
 const force=rpm<5200&&!(dir<0&&v<-9)?dir*throttle*phys.profile.torque*ratio*3.6*.88/.32:0;
 const input=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);
 steer+=(input*.6/(1+Math.abs(v)/13)-steer)*Math.min(1,dt*(input?4:7));
-if(phys.step({force,brake:brake||(throttle?0:.05),hand:!!keys.Space,steer}))snd?.hit();
+if(phys.step({force,brake:brake||(throttle?0:.05),hand:!!keys.Space,steer})){snd?.hit();bark('crash')}
 sync();save.km+=Math.abs(v)*dt/1000;
 C.tail.emissiveIntensity=brake||keys.Space?2:.15;C.rev.emissiveIntensity=dir<0?1.5:0;
 snd?.run(rpm,throttle,keys.Space&&Math.abs(v)>5);horn.gain.value=keys.KeyH?.08:0}
@@ -80,11 +81,17 @@ for(const[a,b,w]of W.lines)if(Math.abs(a.x-pos.x)<220&&Math.abs(a.z-pos.y)<220)s
 if(career&&job?.path){for(let i=1;i<job.path.length;i++)seg(job.path[i-1][0],job.path[i][0],5,'#1cf');mm.fillStyle='#f33';mm.beginPath();mm.arc(job.goal.x,job.goal.z,8,0,7);mm.fill()}
 mm.restore();mm.fillStyle='#e8a93a';mm.beginPath();mm.moveTo(110,101);mm.lineTo(116,118);mm.lineTo(104,118);mm.fill()}
 const look=new T.Vector3();
-const sky=createSky(scene,sun,hemi,C.car,W.lamps,W.lampH);let talking,seed=0,rider;
-const chat=createChat({canSpeak:()=>!muted,onClose:()=>{if(talking){talking.talk=false;talking=null}},
+const sky=createSky(scene,sun,hemi,C.car,W.lamps,W.lampH);let talking,seed=0,rider,quiet=0,idle=0,chatter=12;
+const say=createVoice(()=>!muted),bark=(kind,who=rider?.npc,gap=7)=>{const now=performance.now()/1000;if(!who||now<quiet)return;quiet=now+gap;const a=LINES[kind];say(who.name,a[Math.random()*a.length|0],who.female)};
+const walker=r=>{const o=town.near(foot?me:pos,r);return o&&(o.npc??=newNpc(seed++))};
+function react(dt){const kmh=vel.length()*3.6;if(!foot&&kmh>20){const w=walker(3.5);if(w)bark('near',w)}
+if(!(career&&job?.ride))return;if(rider?.job!==job){rider={job,npc:newNpc(seed++)};quiet=0;bark('in');chatter=12}
+if(kmh>60)bark('fast');idle=kmh<2?idle+dt:0;if(idle>15){bark('slow');idle=0}chatter-=dt;if(chatter<0&&!chat.isOpen){bark('ask');chatter=25}}
+
+const chat=createChat({say,onClose:()=>{if(talking){talking.talk=false;talking=null}},
 ctx:()=>{const p=foot?me:pos;return{x:p.x,z:p.y,places:W.places,clock:sky.clock(),night:sky.night,passenger:!!job?.ride&&!talking,left:job?.len}}});
 function talk(){const o=town.near(foot?me:pos,foot?5:9);for(const k in keys)keys[k]=false;
-if(o&&(foot||vel.length()<1)){talking=o;o.talk=true;chat.open(o.npc??=newNpc(seed++))}else if(career&&job?.ride){if(rider?.job!==job)rider={job,npc:newNpc(seed++)};chat.open(rider.npc)}
+if(o&&(foot||vel.length()<1)){talking=o;o.talk=true;chat.open(o.npc??=newNpc(seed++))}else if(career&&job?.ride&&rider){chat.open(rider.npc)}
 else{$('job').hidden=false;$('job').textContent='Yaxınlıqda danışmağa adam yoxdur (maşındasınızsa, dayanın).';setTimeout(()=>$('job').hidden=!career,2500)}}
 let last=performance.now(),acc=0,tick=0;
 R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
@@ -99,7 +106,7 @@ if(foot){cam.position.lerp(new T.Vector3(me.x-Math.sin(fh)*4,2.6,me.y-Math.cos(f
 else if(view===2){cam.position.copy(at(.4,1.38,-.22));look.copy(at(.34,1.05,2))}
 else{const a=view===3?now/4000:h,d=view===1?5.5:view===3?7:8.5+vel.length()*.05;cam.position.lerp(new T.Vector3(pos.x-Math.sin(a)*d,view===1?2.2:3.2,pos.y-Math.cos(a)*d),1-Math.exp(-6*dt));look.copy(at(0,1,0))}
 cam.lookAt(look);sun.position.set(pos.x+20,40,pos.y+15);sun.target.position.set(pos.x,0,pos.y);
-sky.update(paused?0:dt);
+sky.update(paused?0:dt);if(!paused){react(dt);if(person.visible)person.walk(0)}
 if(tick++%6===0){draw();inner.draw(vel.length()*3.6,rpm,dir<0?'R':'D'+gear);$('hud').textContent=`${sky.clock()} · ${Math.round(vel.length()*3.6)} km/saat · ${Math.round(rpm)} dövr/dəq · ${paused?'P':dir<0?'R':'D'+gear} · ${save.money.toFixed(2)} ₼`;
 if(career&&job){if(tick%180===1)plan();const p=job.path;let turn='';if(p)for(let i=1;i<p.length-1;i++){const a=p[i-1][0],b=p[i][0],c=p[i+1][0],d=Math.atan2(Math.sin(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)),Math.cos(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)));if(Math.abs(d)>.7){turn=`${Math.round(Math.hypot(b.x-pos.x,b.z-pos.y))} m sonra ${d>0?'sola':'sağa'} ${p[i][1]||''}`;break}}
 $('job').textContent=`${job.ride?'Sərnişini təyinata aparın':'Sərnişini götürün'} — ${Math.round(job.len||0)} m. ${turn} (dayanıb E basın)`}}
