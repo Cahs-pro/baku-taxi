@@ -11,7 +11,7 @@ try:
   b=p.chromium.launch(args=['--use-gl=swiftshader','--enable-unsafe-swiftshader'])
   def page(map_ok=True,block=None,**kw):
    pg=b.new_page(**kw);pg.errors=[];pg.on('pageerror',lambda e:pg.errors.append(str(e)))
-   pg.route('**/crazygames-sdk-v3.js',lambda r:r.fulfill(body=SDK,content_type='text/javascript'))
+   pg.add_init_script(SDK);pg.route('**/api/chat',lambda r:r.abort())
    for u in('**/api/map','**/data/map.json'):pg.route(u,lambda r:r.fulfill(body=M,content_type='application/json') if map_ok else r.fulfill(status=404,body=''))
    if block:pg.route(block,lambda r:r.abort())
    pg.goto('http://localhost:8130/');return pg
@@ -26,7 +26,7 @@ try:
   pg.keyboard.press('Escape');pg.keyboard.press('Escape');check('Esc also resumes',not pg.is_visible('#menu'))
   pg.click('#resume') if pg.is_visible('#resume') else None
   pg.evaluate("import('/src/chat.js').then(m=>{window.c=m.createChat({ctx:()=>({x:0,z:0,places:[],clock:'10:00'}),canSpeak:()=>false});c.open({name:'Aysel',turns:0})})")
-  pg.fill('#chat input >> nth=-1','salam, saat neçədir?');pg.press('#chat input >> nth=-1','Enter');check('chat answers typed text','10:00' in pg.inner_text('#chat >> nth=-1'))
+  pg.fill('#chat input >> nth=-1','salam, saat neçədir?');pg.press('#chat input >> nth=-1','Enter');time.sleep(2);check('chat answers typed text','10:00' in pg.inner_text('#chat >> nth=-1'))
   pg.evaluate('c.close()')
   for _ in range(4):pg.keyboard.press('t')
   time.sleep(2);pg.screenshot(path='/tmp/n.png');check('night without errors',not pg.errors)

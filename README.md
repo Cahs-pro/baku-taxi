@@ -7,3 +7,8 @@ Rate limit: api/map üçün Vercel Firewall qaydası əlavə edin (kodda yoxdur)
 GitHub Pages və CrazyGames: data/map.json olmadan xəritə yüklənmir.
 Xəritə © OpenStreetMap contributors (ODbL). 3D modellər: KayKit City Builder Bits, CC0. Three.js: MIT.
 3D səslər: Kenney Starter Kit Racing, CC0.
+
+## itch.io
+Deploy to Vercel, run .\publish-itch.ps1, upload ..\baku-taxi-itch.zip as an HTML game.
+AI chat: set GEMINI_API_KEY in Vercel (free key from Google AI Studio).
+Buildings: Microsoft Global ML Building Footprints, ODbL.

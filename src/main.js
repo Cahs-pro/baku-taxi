@@ -50,7 +50,7 @@ for(const[pts,c]of W.areas){g.fillStyle=c;g.beginPath();for(const p of pts)g.lin
 g.strokeStyle='#ddd';g.lineCap='round';for(const[a,b,w]of W.lines){g.lineWidth=Math.max(1,w*s*.7);g.beginPath();g.moveTo(X(a.x),Y(a.z));g.lineTo(X(b.x),Y(b.z));g.stroke()}
 g.fillStyle='#fff';g.font='18px Arial';g.fillText('Başlamaq istədiyiniz yerə toxunun',10,30)}
 mp.onclick=e=>{pos.set((e.clientX-view2.ox)/view2.s-620,(e.clientY-50)/view2.s-580);reset();foot=false;hero.visible=false;mp.hidden=true;setPaused(false)};
-const low=new T.Group(),hi=[C.body,...C.wheels.map(w=>w.h)];let kk,useKK=true;C.car.add(low);
+const low=new T.Group(),hi=[C.body,...C.wheels.map(w=>w.h)];let kk,useKK=false;C.car.add(low);
 new GLTFLoader().loadAsync('assets/city/car_taxi.gltf').then(({scene:o})=>{const b=new T.Box3().setFromObject(o),f=4.6/(b.max.z-b.min.z);o.scale.setScalar(f);o.position.y=-b.min.y*f;o.traverse(n=>n.castShadow=true);low.add(o);kk=['front_left','front_right','rear_left','rear_right'].map(n=>o.getObjectByName('car_taxi_wheel_'+n)).filter(Boolean)}).catch(e=>console.warn('taxi',e));
 $('free').onclick=()=>{start(false);openMap()};$('career').onclick=()=>start(true);
 for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;
@@ -81,6 +81,8 @@ for(const[a,b,w]of W.lines)if(Math.abs(a.x-pos.x)<220&&Math.abs(a.z-pos.y)<220)s
 if(career&&job?.path){for(let i=1;i<job.path.length;i++)seg(job.path[i-1][0],job.path[i][0],5,'#1cf');mm.fillStyle='#f33';mm.beginPath();mm.arc(job.goal.x,job.goal.z,8,0,7);mm.fill()}
 mm.restore();mm.fillStyle='#e8a93a';mm.beginPath();mm.moveTo(110,101);mm.lineTo(116,118);mm.lineTo(104,118);mm.fill()}
 const look=new T.Vector3();
+// put your own car model in assets/custom/ and name it in assets/custom.json
+fetch('assets/custom.json').then(r=>r.json()).then(async({car})=>{if(!car)return;const{scene:o}=await new GLTFLoader().loadAsync('assets/custom/'+car),size=new T.Box3().setFromObject(o).getSize(new T.Vector3()),g=new T.Group();if(size.x>size.z)o.rotation.y=Math.PI/2;g.add(o);g.scale.setScalar(4.6/Math.max(size.x,size.z));const b=new T.Box3().setFromObject(g),c=b.getCenter(new T.Vector3());g.position.set(-c.x,-b.min.y,-c.z);low.clear();low.add(g);kk=[];useKK=true}).catch(e=>console.warn('custom car',e));
 const sky=createSky(scene,sun,hemi,C.car,W.lamps,W.lampH);let talking,seed=0,rider,quiet=0,idle=0,chatter=12;
 const say=createVoice(()=>!muted),bark=(kind,who=rider?.npc,gap=7)=>{const now=performance.now()/1000;if(!who||now<quiet)return;quiet=now+gap;const a=LINES[kind];say(who.name,a[Math.random()*a.length|0],who.female)};
 const walker=r=>{const o=town.near(foot?me:pos,r);return o&&(o.npc??=newNpc(seed++))};
@@ -106,7 +108,7 @@ if(foot){cam.position.lerp(new T.Vector3(me.x-Math.sin(fh)*4,2.6,me.y-Math.cos(f
 else if(view===2){cam.position.copy(at(.4,1.38,-.22));look.copy(at(.34,1.05,2))}
 else{const a=view===3?now/4000:h,d=view===1?5.5:view===3?7:8.5+vel.length()*.05;cam.position.lerp(new T.Vector3(pos.x-Math.sin(a)*d,view===1?2.2:3.2,pos.y-Math.cos(a)*d),1-Math.exp(-6*dt));look.copy(at(0,1,0))}
 cam.lookAt(look);sun.position.set(pos.x+20,40,pos.y+15);sun.target.position.set(pos.x,0,pos.y);
-sky.update(paused?0:dt);if(!paused){react(dt);if(person.visible)person.walk(0)}
+sky.update(paused?0:dt);if(W.windows)W.windows.emissiveIntensity=sky.night?.9:0;if(!paused){react(dt);if(person.visible)person.walk(0)}
 if(tick++%6===0){draw();inner.draw(vel.length()*3.6,rpm,dir<0?'R':'D'+gear);$('hud').textContent=`${sky.clock()} · ${Math.round(vel.length()*3.6)} km/saat · ${Math.round(rpm)} dövr/dəq · ${paused?'P':dir<0?'R':'D'+gear} · ${save.money.toFixed(2)} ₼`;
 if(career&&job){if(tick%180===1)plan();const p=job.path;let turn='';if(p)for(let i=1;i<p.length-1;i++){const a=p[i-1][0],b=p[i][0],c=p[i+1][0],d=Math.atan2(Math.sin(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)),Math.cos(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)));if(Math.abs(d)>.7){turn=`${Math.round(Math.hypot(b.x-pos.x,b.z-pos.y))} m sonra ${d>0?'sola':'sağa'} ${p[i][1]||''}`;break}}
 $('job').textContent=`${job.ride?'Sərnişini təyinata aparın':'Sərnişini götürün'} — ${Math.round(job.len||0)} m. ${turn} (dayanıb E basın)`}}

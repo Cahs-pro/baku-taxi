@@ -1,10 +1,10 @@
 import*as T from'../lib/three.module.min.js';
 import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';
 import{fill}from'./city.js';
-import{loadMap,direction,mainRoads}from'./core.js';
+import{loadBuildings,addBuildings,loadMap,direction,mainRoads}from'./core.js';
 export{route}from'./core.js';
 export async function loadWorld(scene){
-const els=(await loadMap()).elements,O={lat:40.4002,lon:49.9448},k=111320*Math.cos(O.lat*Math.PI/180),UP=new T.Vector3(0,1,0);
+const base=await loadMap(),extra=await loadBuildings(),els=addBuildings(base,extra).elements,O={lat:40.4002,lon:49.9448},k=111320*Math.cos(O.lat*Math.PI/180),UP=new T.Vector3(0,1,0);
 const P=p=>({x:(p.lon-O.lon)*k,z:-(p.lat-O.lat)*110540}),inside=p=>Math.abs(p.x)<620&&Math.abs(p.z)<580;
 const buf=()=>({p:[],u:[],c:[]}),roads=buf(),walls=buf(),roofs=buf(),ground=buf(),nodes=new Map(),grid=new Map(),lines=[],areas=[],paths=[],places=[];
 const v=(b,x,y,z,u=0,w=0,c)=>{b.p.push(x,y,z);b.u.push(u,w);b.c.push(c.r,c.g,c.b)};
@@ -48,7 +48,7 @@ for(const{t,pts,id}of polys){const xs=pts.map(p=>p.x),zs=pts.map(p=>p.z),x0=Math
 if(t.building){const school=t.building==='school'||t.amenity==='school'||schools.some(s=>within({x:cx,z:cz},s.pts)),stand=/grandstand|stadium/.test(t.building)||t.leisure==='stadium';
 const h=+parseFloat(t.height)||(stand?10:(t['building:levels']||(school?3:/apartments|residential|yes/.test(t.building)?2+id%5:2))*3);
 const c=new T.Color(stand?'#a9423a':school?'#e3b95c':['#d9c6a3','#c9b08c','#e4d8c4','#b9a893','#cfa98a','#bfc3c0'][id%6]);
-const done=!school&&!stand&&place(pts,t,h,id);
+const done=!school&&!stand&&!!(t.shop||/retail|commercial|kiosk|supermarket/.test(t.building))&&place(pts,t,h,id);
 pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length],u=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.z-a.z)/3.2)),q=[[a.x,0,a.z,0,0],[b.x,0,b.z,u,0],[b.x,h,b.z,u,h/3],[a.x,h,a.z,0,h/3]];
 if(!done){tri(walls,q[0],q[1],q[2],c);tri(walls,q[0],q[2],q[3],c)}
 for(let gx=Math.floor((Math.min(a.x,b.x)-3)/20);gx<=(Math.max(a.x,b.x)+3)/20;gx++)for(let gz=Math.floor((Math.min(a.z,b.z)-3)/20);gz<=(Math.max(a.z,b.z)+3)/20;gz++){const key=gx+','+gz;if(!grid.has(key))grid.set(key,[]);grid.get(key).push([a,b])}});
@@ -70,7 +70,7 @@ if(t.highway==='bus_stop'){mesh(new T.BoxGeometry(3.5,.15,1.6),'#2867a8',p.x,2.6
 if(t.railway==='subway_entrance'){mesh(new T.BoxGeometry(6,.4,4.4),'#b3232b',p.x,3.1,p.z);for(const d of[-2.7,2.7])mesh(new T.BoxGeometry(.35,3,3.8),'#e8e2d5',p.x+d,1.5,p.z);label('Ⓜ Metro',p.x,5,p.z)}}
 for(const e of els)if(e.type==='way'&&e.tags?.railway&&!e.tags.tunnel&&e.geometry)for(let i=1;i<e.geometry.length;i++)paths.push([P(e.geometry[i-1]),P(e.geometry[i]),8]);
 const zone=p=>/residential|commercial|retail/.test(p.t.landuse);
-for(const c of fill({roads:[...lines,...paths],blockers:polys.filter(p=>!zone(p)).map(p=>p.pts),shopZones:polys.filter(p=>/commercial|retail/.test(p.t.landuse)).map(p=>p.pts)})){
+for(const c of extra.length?[]:fill({roads:[...lines,...paths],blockers:polys.filter(p=>!zone(p)).map(p=>p.pts),shopZones:polys.filter(p=>/commercial|retail/.test(p.t.landuse)).map(p=>p.pts)})){
 const M=models[c.shop?c.seed%3:3+c.seed%5];if(M.missing)continue;M.list.push(M4(c.x,0,c.z,c.rot,c.w/M.s.x,c.h/M.s.y,c.d/M.s.z));
 const cos=Math.cos(c.rot),sin=Math.sin(c.rot),pts=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>({x:c.x+cos*u*c.w/2+sin*v*c.d/2,z:c.z-sin*u*c.w/2+cos*v*c.d/2}));
 areas.push([pts,'#6b6459']);pts.forEach((a,i)=>{const b=pts[(i+1)%4];
@@ -80,7 +80,13 @@ for(const M of models)if(!M.missing)inst(M.geo,M.mat,M.list);
 for(const M of[lamp,bench,bush])if(!M.missing)inst(M.geo,M.mat,M.list.filter(([x,z])=>!onRoad(x,z,.3)).map(([x,z,r])=>M4(x,0,z,r,5)));
 inst(new T.CylinderGeometry(.18,.25,2.4,6),new T.MeshLambertMaterial({color:'#6b4a2f'}),trees.map(p=>M4(p.x,1.2,p.z,0,1)));
 inst(new T.IcosahedronGeometry(1.7,1),new T.MeshLambertMaterial({color:'#4f8a3c',flatShading:true}),trees.map((p,i)=>M4(p.x,3.4,p.z,i,.8+i%5*.12)));
-const win=document.createElement('canvas');win.width=win.height=64;const g=win.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,64,64);g.fillStyle='#48596b';g.fillRect(16,14,32,34);g.fillStyle='#eee';g.fillRect(31,14,2,34);g.fillStyle='#777';g.fillRect(10,48,44,5);
-const wt=new T.CanvasTexture(win);wt.wrapS=wt.wrapT=T.RepeatWrapping;wt.colorSpace=T.SRGBColorSpace;
-for(const[b,map]of[[ground],[roads],[walls,wt],[roofs]]){const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(b.p,3));G.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));G.setAttribute('color',new T.Float32BufferAttribute(b.c,3));G.computeVertexNormals();const m=new T.Mesh(G,new T.MeshLambertMaterial({vertexColors:true,map:map||null,side:T.DoubleSide}));m.receiveShadow=true;scene.add(m)}
-const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),places,lamps:lamp.list.filter(([x,z])=>!onRoad(x,z,.3)),lampH:(lamp.s?.y||1)*5,signals:els.filter(e=>e.tags?.highway==='traffic_signals').map(P),grid,lines,areas}}
+// sandstone facade, two floors by two bays; "lit" marks the windows that glow at night
+const paint=night=>{const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d'),r=(col,x,y,w,h)=>{g.fillStyle=col;g.fillRect(x,y,w,h)};
+r(night?'#000':'#f1ece0',0,0,256,256);if(!night)for(let k=0;k<700;k++)r(k%2?'#0000000d':'#ffffff30',k*97%256,k*61%256,14,6);
+for(let i=0;i<2;i++)for(let j=0;j<2;j++){const x=i*128+34,y=j*128+22;
+if(night)r((i+j*3)%3?'#000':'#fff',x,y,60,76);else{r('#8d8575',x-6,y-8,72,90);r('#2f4256',x,y,60,76);r('#6f8aa3',x+4,y+4,24,32);r('#ddd6c8',x+28,y,4,76);r('#ddd6c8',x,y+38,60,3);
+if(i===j){r('#5b5650',x-16,y+82,92,7);for(let b=0;b<12;b++)r('#4a4640',x-14+b*8,y+56,3,27);r('#4a4640',x-16,y+54,92,4)}r('#cfc6b2',i*128,j*128+116,128,10)}}
+const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(.5,.5);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t};
+const wt=paint(false),lit=paint(true);let windows;
+for(const[b,map]of[[ground],[roads],[walls,wt],[roofs]]){const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(b.p,3));G.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));G.setAttribute('color',new T.Float32BufferAttribute(b.c,3));G.computeVertexNormals();const m=new T.Mesh(G,new T.MeshLambertMaterial({vertexColors:true,map:map||null,side:T.DoubleSide}));if(map){m.material.emissiveMap=lit;m.material.emissive.set('#ffc46b');m.material.emissiveIntensity=0;windows=m.material}m.receiveShadow=true;scene.add(m)}
+const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),windows,places,lamps:lamp.list.filter(([x,z])=>!onRoad(x,z,.3)),lampH:(lamp.s?.y||1)*5,signals:els.filter(e=>e.tags?.highway==='traffic_signals').map(P),grid,lines,areas}}
