@@ -3,3 +3,4 @@
 - Three.js: MIT. Rapier 3D (@dimforge/rapier3d-compat 0.21.0): Apache-2.0, see lib/LICENSE.rapier
 - Map data: © OpenStreetMap contributors, ODbL
 - Kenney Mini Characters (people): CC0, https://kenney.nl
+- Building outlines: Microsoft Global ML Building Footprints, ODbL
