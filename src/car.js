@@ -32,4 +32,4 @@ for(const z of[-.25,-1.05])for(const x of[-.4,.4]){box(.55,.4,.12,seat,x,.92,z-.
 const wheels=[];for(const z of[1.4,-1.4])for(const x of[-.8,.8]){const h=new T.Group(),r=new T.Group();h.position.set(x,.33,z);h.add(r);car.add(h);
 for(const[rad,w,m]of[[.33,.22,black],[.23,.23,chrome],[.11,.25,paint]])add(new T.CylinderGeometry(rad,rad,w,24),m,0,0,0,r).rotation.z=Math.PI/2;
 box(.26,.04,.19,chrome,0,0,0,r);wheels.push({h,r,front:z>0})}
-return{car,body,wheels,wheel,tail,rev}}
+return{car,body,paint,sign,wheels,wheel,tail,rev}}

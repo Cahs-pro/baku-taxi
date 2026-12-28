@@ -2,5 +2,5 @@
 - Kenney Starter Kit Racing (engine, skid, impact sounds): CC0, https://github.com/KenneyNL/Starter-Kit-Racing
 - Three.js: MIT. Rapier 3D (@dimforge/rapier3d-compat 0.21.0): Apache-2.0, see lib/LICENSE.rapier
 - Map data: © OpenStreetMap contributors, ODbL
-- Kenney Mini Characters (people): CC0, https://kenney.nl
 - Building outlines: Microsoft Global ML Building Footprints, ODbL
+- Microsoft Rocketbox avatars and motions (people): MIT, https://github.com/microsoft/Microsoft-Rocketbox

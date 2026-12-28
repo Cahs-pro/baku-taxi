@@ -4,6 +4,7 @@ import RAPIER from'../lib/rapier.es.js';import{createPhysics}from'./physics.js';
 import{junctions}from'./city.js';
 import{createSky}from'./sky.js';import{createChat}from'./chat.js';import{newNpc}from'./dialog.js';
 import{human as model}from'./people.js';import{createVoice}from'./voice.js';import{LINES}from'./knowledge.js';
+import{decorate}from'./decor.js';import{createGarage,createDoor}from'./garage.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
 const stores=[sdk?.data];try{stores.push(localStorage)}catch{}
@@ -20,6 +21,7 @@ const C=makeCar();scene.add(C.car);
 let W;try{sdk?.game.loadingStart();await RAPIER.init();W=await loadWorld(scene)}catch(e){$('msg').textContent=e.message;const b=$('resume');b.textContent='Yenidən cəhd et';b.hidden=false;b.onclick=()=>location.reload();throw e}finally{sdk?.game.loadingStop()}
 const pos=new T.Vector2(),vel=new T.Vector2();let h=0,steer=0,gear=1,dir=1,rpm=800,roll=0,pitch=0,spin=0;
 const nearest=(x,z)=>(W.core.length?W.core:W.nodes).reduce((a,n)=>Math.hypot(n.x-x,n.z-z)<Math.hypot(a.x-x,a.z-z)?n:a);
+const animate=decorate(scene,W);
 const phys=createPhysics(RAPIER,[...new Map([...W.grid.values()].flat().map(g=>[g[0].x+','+g[0].z+','+g[1].x+','+g[1].z,g])).values(),...[[-640,-600],[640,-600],[640,600],[-640,600]].map((p,i,c)=>[p,c[(i+1)%4]].map(([x,z])=>({x,z})))]);
 function sync(){const s=phys.state();pos.set(s.x,s.z);vel.set(s.vx,s.vz);h=s.h;return s}
 function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(m)h=Math.atan2(m.x-n.x,m.z-n.z);vel.set(0,0);phys.reset(pos.x,pos.y,h)}reset();
@@ -70,7 +72,7 @@ if(dir>0&&rpm>2600+throttle*2000&&gear<4)gear++;else if(rpm<1600&&gear>1)gear--;
 const force=rpm<5200&&!(dir<0&&v<-9)?dir*throttle*phys.profile.torque*ratio*3.6*.88/.32:0;
 const input=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);
 steer+=(input*.6/(1+Math.abs(v)/13)-steer)*Math.min(1,dt*(input?4:7));
-if(phys.step({force,brake:brake||(throttle?0:.05),hand:!!keys.Space,steer})){snd?.hit();bark('crash')}
+if(phys.step({force,brake:brake||(throttle?0:.05),hand:!!keys.Space,steer})){snd?.hit();bark('crash');if(performance.now()>hurt){hurt=performance.now()+1500;garage.dent(dir>0)}}
 sync();save.km+=Math.abs(v)*dt/1000;
 C.tail.emissiveIntensity=brake||keys.Space?2:.15;C.rev.emissiveIntensity=dir<0?1.5:0;
 snd?.run(rpm,throttle,keys.Space&&Math.abs(v)>5);horn.gain.value=keys.KeyH?.08:0}
@@ -81,6 +83,8 @@ for(const[a,b,w]of W.lines)if(Math.abs(a.x-pos.x)<220&&Math.abs(a.z-pos.y)<220)s
 if(career&&job?.path){for(let i=1;i<job.path.length;i++)seg(job.path[i-1][0],job.path[i][0],5,'#1cf');mm.fillStyle='#f33';mm.beginPath();mm.arc(job.goal.x,job.goal.z,8,0,7);mm.fill()}
 mm.restore();mm.fillStyle='#e8a93a';mm.beginPath();mm.moveTo(110,101);mm.lineTo(116,118);mm.lineTo(104,118);mm.fill()}
 const look=new T.Vector3();
+const garage=createGarage(C,save,persist,t=>{$('msg').textContent=t}),door=createDoor(C);let hurt=0,wasRiding=false;
+$('shop').onclick=()=>garage.open();
 // put your own car model in assets/custom/ and name it in assets/custom.json
 fetch('assets/custom.json').then(r=>r.json()).then(async({car})=>{if(!car)return;const{scene:o}=await new GLTFLoader().loadAsync('assets/custom/'+car),size=new T.Box3().setFromObject(o).getSize(new T.Vector3()),g=new T.Group();if(size.x>size.z)o.rotation.y=Math.PI/2;g.add(o);g.scale.setScalar(4.6/Math.max(size.x,size.z));const b=new T.Box3().setFromObject(g),c=b.getCenter(new T.Vector3());g.position.set(-c.x,-b.min.y,-c.z);low.clear();low.add(g);kk=[];useKK=true}).catch(e=>console.warn('custom car',e));
 const sky=createSky(scene,sun,hemi,C.car,W.lamps,W.lampH);let talking,seed=0,rider,quiet=0,idle=0,chatter=12;
@@ -108,7 +112,7 @@ if(foot){cam.position.lerp(new T.Vector3(me.x-Math.sin(fh)*4,2.6,me.y-Math.cos(f
 else if(view===2){cam.position.copy(at(.4,1.38,-.22));look.copy(at(.34,1.05,2))}
 else{const a=view===3?now/4000:h,d=view===1?5.5:view===3?7:8.5+vel.length()*.05;cam.position.lerp(new T.Vector3(pos.x-Math.sin(a)*d,view===1?2.2:3.2,pos.y-Math.cos(a)*d),1-Math.exp(-6*dt));look.copy(at(0,1,0))}
 cam.lookAt(look);sun.position.set(pos.x+20,40,pos.y+15);sun.target.position.set(pos.x,0,pos.y);
-sky.update(paused?0:dt);if(W.windows)W.windows.emissiveIntensity=sky.night?.9:0;if(!paused){react(dt);if(person.visible)person.walk(0)}
+sky.update(paused?0:dt);animate(pos);{const riding=!!(career&&job?.ride);if(riding!==wasRiding){door.open();wasRiding=riding}door.update(paused?0:dt,riding)}if(W.windows)W.windows.emissiveIntensity=sky.night?.9:0;if(!paused){react(dt);if(person.visible)person.walk(0)}
 if(tick++%6===0){draw();inner.draw(vel.length()*3.6,rpm,dir<0?'R':'D'+gear);$('hud').textContent=`${sky.clock()} · ${Math.round(vel.length()*3.6)} km/saat · ${Math.round(rpm)} dövr/dəq · ${paused?'P':dir<0?'R':'D'+gear} · ${save.money.toFixed(2)} ₼`;
 if(career&&job){if(tick%180===1)plan();const p=job.path;let turn='';if(p)for(let i=1;i<p.length-1;i++){const a=p[i-1][0],b=p[i][0],c=p[i+1][0],d=Math.atan2(Math.sin(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)),Math.cos(Math.atan2(c.x-b.x,c.z-b.z)-Math.atan2(b.x-a.x,b.z-a.z)));if(Math.abs(d)>.7){turn=`${Math.round(Math.hypot(b.x-pos.x,b.z-pos.y))} m sonra ${d>0?'sola':'sağa'} ${p[i][1]||''}`;break}}
 $('job').textContent=`${job.ride?'Sərnişini təyinata aparın':'Sərnişini götürün'} — ${Math.round(job.len||0)} m. ${turn} (dayanıb E basın)`}}

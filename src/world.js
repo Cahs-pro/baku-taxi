@@ -6,7 +6,7 @@ export{route}from'./core.js';
 export async function loadWorld(scene){
 const base=await loadMap(),extra=await loadBuildings(),els=addBuildings(base,extra).elements,O={lat:40.4002,lon:49.9448},k=111320*Math.cos(O.lat*Math.PI/180),UP=new T.Vector3(0,1,0);
 const P=p=>({x:(p.lon-O.lon)*k,z:-(p.lat-O.lat)*110540}),inside=p=>Math.abs(p.x)<620&&Math.abs(p.z)<580;
-const buf=()=>({p:[],u:[],c:[]}),roads=buf(),walls=buf(),roofs=buf(),ground=buf(),nodes=new Map(),grid=new Map(),lines=[],areas=[],paths=[],places=[];
+const buf=()=>({p:[],u:[],c:[]}),roads=buf(),walls=buf(),roofs=buf(),ground=buf(),nodes=new Map(),grid=new Map(),lines=[],areas=[],builds=[],paths=[],places=[];
 const v=(b,x,y,z,u=0,w=0,c)=>{b.p.push(x,y,z);b.u.push(u,w);b.c.push(c.r,c.g,c.b)};
 const tri=(b,a,d,e,c)=>{for(const q of[a,d,e])v(b,q[0],q[1],q[2],q[3],q[4],c)};
 const flat=(b,pts,y,c)=>{for(const f of T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(p.x,p.z)),[]))tri(b,...f.map(i=>[pts[i].x,y,pts[i].z]),c)};
@@ -53,7 +53,7 @@ pts.forEach((a,i)=>{const b=pts[(i+1)%pts.length],u=Math.max(1,Math.round(Math.h
 if(!done){tri(walls,q[0],q[1],q[2],c);tri(walls,q[0],q[2],q[3],c)}
 for(let gx=Math.floor((Math.min(a.x,b.x)-3)/20);gx<=(Math.max(a.x,b.x)+3)/20;gx++)for(let gz=Math.floor((Math.min(a.z,b.z)-3)/20);gz<=(Math.max(a.z,b.z)+3)/20;gz++){const key=gx+','+gz;if(!grid.has(key))grid.set(key,[]);grid.get(key).push([a,b])}});
 if(!done)flat(roofs,pts,h,c.clone().multiplyScalar(.65));
-areas.push([pts,'#6b6459']);if(school)label('Məktəb '+(t.name||''),cx,h+2,cz);else if(t.name)label(t.name,cx,h+2,cz);continue}
+areas.push([pts,'#6b6459']);if(!school&&!stand)builds.push({pts,h});if(school)label('Məktəb '+(t.name||''),cx,h+2,cz);else if(t.name)label(t.name,cx,h+2,cz);continue}
 const green=/park|garden|playground/.test(t.leisure)||/grass|forest|recreation_ground|meadow/.test(t.landuse)||/wood|grassland|scrub/.test(t.natural),pitch=/pitch|track/.test(t.leisure);
 const col=pitch?'#3f8f4a':green?'#6fa35c':t.leisure==='stadium'?'#9a9488':t.amenity==='school'||t.amenity==='kindergarten'?'#d8c38f':t.amenity==='parking'?'#77777a':t.natural==='water'||t.leisure==='swimming_pool'?'#4f8fc4':null;
 if(!col)continue;flat(ground,pts,pitch?.03:green?.022:.012,new T.Color(col));areas.push([pts,col]);
@@ -89,4 +89,4 @@ if(i===j){r('#5b5650',x-16,y+82,92,7);for(let b=0;b<12;b++)r('#4a4640',x-14+b*8,
 const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(.5,.5);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t};
 const wt=paint(false),lit=paint(true);let windows;
 for(const[b,map]of[[ground],[roads],[walls,wt],[roofs]]){const G=new T.BufferGeometry();G.setAttribute('position',new T.Float32BufferAttribute(b.p,3));G.setAttribute('uv',new T.Float32BufferAttribute(b.u,2));G.setAttribute('color',new T.Float32BufferAttribute(b.c,3));G.computeVertexNormals();const m=new T.Mesh(G,new T.MeshLambertMaterial({vertexColors:true,map:map||null,side:T.DoubleSide}));if(map){m.material.emissiveMap=lit;m.material.emissive.set('#ffc46b');m.material.emissiveIntensity=0;windows=m.material}m.receiveShadow=true;scene.add(m)}
-const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),windows,places,lamps:lamp.list.filter(([x,z])=>!onRoad(x,z,.3)),lampH:(lamp.s?.y||1)*5,signals:els.filter(e=>e.tags?.highway==='traffic_signals').map(P),grid,lines,areas}}
+const all=[...nodes.values()];return{nodes:all,core:mainRoads(all),builds,windows,places,lamps:lamp.list.filter(([x,z])=>!onRoad(x,z,.3)),lampH:(lamp.s?.y||1)*5,signals:els.filter(e=>e.tags?.highway==='traffic_signals').map(P),grid,lines,areas}}
