@@ -5,6 +5,7 @@ import{junctions}from'./city.js';
 import{createSky}from'./sky.js';import{createChat}from'./chat.js';import{newNpc}from'./dialog.js';
 import{human as model}from'./people.js';import{createVoice}from'./voice.js';import{LINES}from'./knowledge.js';
 import{decorate}from'./decor.js';import{createGarage,createDoor}from'./garage.js';
+import{loadMondeo}from'./mondeo.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
 const stores=[sdk?.data];try{stores.push(localStorage)}catch{}
@@ -52,8 +53,8 @@ for(const[pts,c]of W.areas){g.fillStyle=c;g.beginPath();for(const p of pts)g.lin
 g.strokeStyle='#ddd';g.lineCap='round';for(const[a,b,w]of W.lines){g.lineWidth=Math.max(1,w*s*.7);g.beginPath();g.moveTo(X(a.x),Y(a.z));g.lineTo(X(b.x),Y(b.z));g.stroke()}
 g.fillStyle='#fff';g.font='18px Arial';g.fillText('Başlamaq istədiyiniz yerə toxunun',10,30)}
 mp.onclick=e=>{pos.set((e.clientX-view2.ox)/view2.s-620,(e.clientY-50)/view2.s-580);reset();foot=false;hero.visible=false;mp.hidden=true;setPaused(false)};
-const low=new T.Group(),hi=[C.body,...C.wheels.map(w=>w.h)];let kk,useKK=false;C.car.add(low);
-new GLTFLoader().loadAsync('assets/city/car_taxi.gltf').then(({scene:o})=>{const b=new T.Box3().setFromObject(o),f=4.6/(b.max.z-b.min.z);o.scale.setScalar(f);o.position.y=-b.min.y*f;o.traverse(n=>n.castShadow=true);low.add(o);kk=['front_left','front_right','rear_left','rear_right'].map(n=>o.getObjectByName('car_taxi_wheel_'+n)).filter(Boolean)}).catch(e=>console.warn('taxi',e));
+const low=new T.Group(),hi=[C.body,...C.wheels.map(w=>w.h)];let kk,useKK=true;C.car.add(low);
+loadMondeo().then(m=>{low.add(m.group);kk=m.wheels;garage.car(m)}).catch(e=>console.warn('mondeo',e));
 $('free').onclick=()=>{start(false);openMap()};$('career').onclick=()=>start(true);
 for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>!paused&&pause());

@@ -4,3 +4,4 @@
 - Map data: © OpenStreetMap contributors, ODbL
 - Building outlines: Microsoft Global ML Building Footprints, ODbL
 - Microsoft Rocketbox avatars and motions (people): MIT, https://github.com/microsoft/Microsoft-Rocketbox
+- Ford Mondeo taxi model (assets/mondeo): supplied by the project owner; confirm source and licence before publishing

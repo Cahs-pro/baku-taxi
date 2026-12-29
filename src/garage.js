@@ -3,16 +3,16 @@ import*as T from'../lib/three.module.min.js';
 export function createGarage(C,save,persist,onText){const G=save.garage??={paint:'#dca13c',hub:'#dca13c',sign:'#ffffff',damage:0},parts=[];
 C.body.traverse(o=>{if(o.isMesh&&o.material===C.paint&&o.geometry.type==='ExtrudeGeometry')parts.push([o.geometry,o.geometry.attributes.position.array.slice()])});
 const hub=C.paint.clone(),sign=C.sign;C.wheels.forEach(w=>w.r.children.forEach(o=>{if(o.material===C.paint)o.material=hub}));
-const apply=()=>{C.paint.color.set(G.paint);hub.color.set(G.hub);sign.color.set(G.sign)};apply();
+let extra;const apply=()=>{extra?.paint(G.paint);extra?.sign.color.set(G.sign);C.paint.color.set(G.paint);hub.color.set(G.hub);sign.color.set(G.sign)};apply();
 function dent(front){G.damage=Math.min(1,G.damage+.12);for(const[g]of parts){const a=g.attributes.position;for(let i=0;i<a.count;i++)if((front?a.getZ(i)>1.6:a.getZ(i)<-1.6)&&Math.random()<.35){a.setZ(i,a.getZ(i)-(front?1:-1)*Math.random()*.07);a.setY(i,a.getY(i)-Math.random()*.02)}a.needsUpdate=true;g.computeVertexNormals()}}
 function repair(){for(const[g,orig]of parts){g.attributes.position.array.set(orig);g.attributes.position.needsUpdate=true;g.computeVertexNormals()}G.damage=0}
 const box=document.createElement('div');box.id='garage';box.hidden=true;document.body.append(box);
 const row=(title,key,price,list)=>{const p=document.createElement('p');p.textContent=`${title} (${price} ₼): `;for(const c of list){const b=document.createElement('button');b.style.background=c;b.ariaLabel=title+' '+c;b.onclick=()=>buy(price,()=>{G[key]=c});p.append(b)}box.append(p)};
 function buy(price,action){if(save.money<price)return onText('Pul çatmır. Sifariş yerinə yetirin.');save.money-=price;action();apply();persist();show()}
 function show(){box.replaceChildren(`Qaraj · Balans: ${save.money.toFixed(2)} ₼ · Zədə: ${Math.round(G.damage*100)}%`);
-row('Rəng','paint',5,['#dca13c','#c0392b','#1f4e79','#f4f4f4','#111111','#6c2d82']);row('Disk','hub',2,['#dca13c','#d5d8dc','#222222','#b7950b']);row('Dam lövhəsi','sign',1,['#ffffff','#7dff9a','#7fd4ff']);
+row('Rəng','paint',5,['#dca13c','#c0392b','#1f4e79','#f4f4f4','#111111','#6c2d82']);row('Disk (W123)','hub',2,['#dca13c','#d5d8dc','#222222','#b7950b']);row('Dam lövhəsi','sign',1,['#ffffff','#7dff9a','#7fd4ff']);
 const fix=document.createElement('button');fix.textContent='Təmir et (5 ₼)';fix.className='wide';fix.onclick=()=>buy(5,repair);const close=document.createElement('button');close.textContent='Bağla';close.className='wide';close.onclick=()=>box.hidden=true;box.append(fix,close)}
-return{open(){show();box.hidden=false},dent}}
+return{car(m){extra=m;for(const g of m.parts)parts.push([g,g.attributes.position.array.slice()]);apply()},open(){show();box.hidden=false},dent}}
 export function createDoor(C){const paint=C.paint,dark=new T.MeshLambertMaterial({color:'#15110e'}),add=(p,w,h,d,m,x,y,z)=>{const o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y,z);p.add(o);return o};
 const hole=add(C.body,.02,.52,.86,dark,-.925,.73,-.33),hinge=new T.Group();hinge.position.set(-.945,0,.11);C.body.add(hinge);add(hinge,.05,.55,.88,paint,0,.73,-.44);add(hinge,.04,.05,.8,paint,.05,1.43,-.45);add(hinge,.04,.45,.05,paint,.05,1.2,-.85);
 const seated=new T.Group();add(seated,.4,.45,.25,new T.MeshLambertMaterial({color:'#2b4a6f'}),0,1.05,0);add(seated,.24,.27,.24,new T.MeshLambertMaterial({color:'#c98f6b'}),0,1.42,0);add(seated,.26,.1,.26,new T.MeshLambertMaterial({color:'#1d1510'}),0,1.58,-.02);seated.position.set(-.4,0,-.75);C.body.add(seated);
