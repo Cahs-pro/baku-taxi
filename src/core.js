@@ -23,7 +23,9 @@ export async function loadBuildings(){for(const u of['data/buildings.json','api/
 // add satellite footprints only where OpenStreetMap has no building
 export function addBuildings(map,list){const box=g=>g.reduce((b,p)=>[Math.min(b[0],p.lat),Math.min(b[1],p.lon),Math.max(b[2],p.lat),Math.max(b[3],p.lon)],[90,180,-90,-180]);
 const mid=b=>[(b[0]+b[2])/2,(b[1]+b[3])/2],has=(b,[a,o])=>a>=b[0]&&a<=b[2]&&o>=b[1]&&o<=b[3];
+const road=[];for(const e of map.elements){const h=e.tags?.highway;if(e.type==='way'&&h&&!/foot|path|steps|pedestrian|cycle|corridor|platform/.test(h))for(let i=1;i<e.geometry.length;i++)road.push([e.geometry[i-1],e.geometry[i]])}
+const side=(a,b,c)=>(b.lon-a.lon)*(c.lat-a.lat)-(b.lat-a.lat)*(c.lon-a.lon),onRoad=g=>g.some((a,i)=>{const b=g.at(i-1);return road.some(([c,d])=>side(a,b,c)*side(a,b,d)<0&&side(c,d,a)*side(c,d,b)<0)});
 const known=map.elements.filter(e=>e.type==='way'&&e.tags?.building&&e.geometry).map(e=>box(e.geometry)),extra=[];
-list.forEach(([h,...c],i)=>{const g=[];for(let k=0;k+1<c.length;k+=2)g.push({lon:c[k],lat:c[k+1]});if(g.length<3)return;const b=box(g);if(known.some(k=>has(k,mid(b))||has(b,mid(k))))return;
+list.forEach(([h,...c],i)=>{const g=[];for(let k=0;k+1<c.length;k+=2)g.push({lon:c[k],lat:c[k+1]});if(g.length<3)return;const b=box(g);if(onRoad(g)||known.some(k=>has(k,mid(b))||has(b,mid(k))))return;
 extra.push({type:'way',id:1e6+i,tags:{building:'yes',...(h?{height:String(h)}:{})},geometry:[...g,g[0]]})});
 return{elements:[...map.elements,...extra]}}

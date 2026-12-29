@@ -5,3 +5,4 @@
 - Building outlines: Microsoft Global ML Building Footprints, ODbL
 - Microsoft Rocketbox avatars and motions (people): MIT, https://github.com/microsoft/Microsoft-Rocketbox
 - Ford Mondeo taxi model (assets/mondeo): supplied by the project owner; confirm source and licence before publishing
+- Cockpit interior: "Car Concept", Khronos glTF Sample Assets, CC BY 4.0 (modified: cabin only), https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept

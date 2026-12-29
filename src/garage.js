@@ -4,7 +4,8 @@ export function createGarage(C,save,persist,onText){const G=save.garage??={paint
 C.body.traverse(o=>{if(o.isMesh&&o.material===C.paint&&o.geometry.type==='ExtrudeGeometry')parts.push([o.geometry,o.geometry.attributes.position.array.slice()])});
 const hub=C.paint.clone(),sign=C.sign;C.wheels.forEach(w=>w.r.children.forEach(o=>{if(o.material===C.paint)o.material=hub}));
 let extra;const apply=()=>{extra?.paint(G.paint);extra?.sign.color.set(G.sign);C.paint.color.set(G.paint);hub.color.set(G.hub);sign.color.set(G.sign)};apply();
-function dent(front){G.damage=Math.min(1,G.damage+.12);for(const[g]of parts){const a=g.attributes.position;for(let i=0;i<a.count;i++)if((front?a.getZ(i)>1.6:a.getZ(i)<-1.6)&&Math.random()<.35){a.setZ(i,a.getZ(i)-(front?1:-1)*Math.random()*.07);a.setY(i,a.getY(i)-Math.random()*.02)}a.needsUpdate=true;g.computeVertexNormals()}}
+// offsets depend only on a vertex's position, so triangles that share it move together and never split
+function dent(front){G.damage=Math.min(1,G.damage+.12);for(const[g]of parts){const a=g.attributes.position;for(let i=0;i<a.count;i++){const z=a.getZ(i);if(front?z<1.6:z>-1.6)continue;const n=Math.sin(Math.round(a.getX(i)*100)*12.9898+Math.round(a.getY(i)*100)*78.233+Math.round(z*100)*37.7)*43758.5453,k=n-Math.floor(n);if(k<.35)a.setZ(i,z-(front?1:-1)*k*.1)}a.needsUpdate=true}}
 function repair(){for(const[g,orig]of parts){g.attributes.position.array.set(orig);g.attributes.position.needsUpdate=true;g.computeVertexNormals()}G.damage=0}
 const box=document.createElement('div');box.id='garage';box.hidden=true;document.body.append(box);
 const row=(title,key,price,list)=>{const p=document.createElement('p');p.textContent=`${title} (${price} ₼): `;for(const c of list){const b=document.createElement('button');b.style.background=c;b.ariaLabel=title+' '+c;b.onclick=()=>buy(price,()=>{G[key]=c});p.append(b)}box.append(p)};
