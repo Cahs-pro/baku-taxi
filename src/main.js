@@ -85,7 +85,7 @@ for(const[a,b,w]of W.lines)if(Math.abs(a.x-pos.x)<220&&Math.abs(a.z-pos.y)<220)s
 if(career&&job?.path){for(let i=1;i<job.path.length;i++)seg(job.path[i-1][0],job.path[i][0],5,'#1cf');mm.fillStyle='#f33';mm.beginPath();mm.arc(job.goal.x,job.goal.z,8,0,7);mm.fill()}
 mm.restore();mm.fillStyle='#e8a93a';mm.beginPath();mm.moveTo(110,101);mm.lineTo(116,118);mm.lineTo(104,118);mm.fill()}
 const look=new T.Vector3();
-const cockpit=createCockpit(C.car);
+const cockpit=createCockpit(C.car,C.paint);
 const garage=createGarage(C,save,persist,t=>{$('msg').textContent=t}),door=createDoor(C);let hurt=0,wasRiding=false;
 $('shop').onclick=()=>garage.open();
 // put your own car model in assets/custom/ and name it in assets/custom.json
@@ -107,7 +107,7 @@ R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
 if(!paused)for(acc+=dt;acc>1/120;acc-=1/120)step(1/120);
 phys.setProfile(useKK?0:1);const st=phys.state();C.car.position.set(st.x,st.y,st.z);C.car.quaternion.copy(st.q);C.wheel.rotation.z=-steer*5;
 C.wheels.forEach((w,i)=>{const s=phys.wheel(i);w.h.position.y=s.y;w.r.rotation.x=s.rot;if(i<2)w.h.rotation.y=steer});
-const fp=view===2&&!foot,show=!!kk&&useKK;low.visible=show&&!fp;for(const p of hi)p.visible=!show&&!fp;inner.group.visible=fp&&!cockpit.ready;cockpit.group.visible=fp&&cockpit.ready;C.car.updateMatrixWorld();cockpit.update(steer);inner.wheel.rotation.z=-steer*4;
+const fp=view===2&&!foot,show=!!kk&&useKK;low.visible=show&&!fp;for(const p of hi)p.visible=!show&&!fp;inner.group.visible=fp&&!cockpit.ready;cockpit.group.visible=fp&&cockpit.ready;C.car.updateMatrixWorld();cockpit.update(steer,{kmh:vel.length()*3.6,rpm,gear:dir<0?'R':'D'+gear,map:$('mm')});inner.wheel.rotation.z=-steer*4;
 if(!paused){town.update(dt,pos);phys.npcs(town.cars.map(c=>({x:c.mesh.position.x,z:c.mesh.position.z,h:c.mesh.rotation.y})))}kk?.forEach((w,i)=>{w.rotation.order='YXZ';const s=phys.wheel([1,0,3,2][i]);w.userData.y??=w.position.y;w.position.y=w.userData.y+(s.y-.33)/low.children[0].scale.y;w.rotation.x=s.rot;w.rotation.y=i<2?steer:0});
 C.car.updateMatrixWorld();
 const at=(x,y,z)=>C.car.localToWorld(new T.Vector3(x,y,z));
