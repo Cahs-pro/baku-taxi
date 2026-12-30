@@ -3,7 +3,9 @@ import{KB}from'./knowledge.js';
 export const norm=s=>s.toLocaleLowerCase('az').replace(/[əıöüğşç]/g,c=>'eiougsc'['əıöüğşç'.indexOf(c)]).replace(/[^a-z0-9 ]/g,' ').replace(/\s+/g,' ').trim();
 const NAMES=[['Rəşad',0],['Elvin',0],['Tural',0],['Murad',0],['Aysel',1],['Nigar',1],['Günel',1],['Leyla',1]];
 const norm2=k=>k.split('|').map(w=>norm(w)+(w.endsWith(' ')?' ':'')).join('|');
-export function newNpc(seed){const[name,female]=NAMES[seed%8];return{name,female,age:19+seed*7%40,job:['müəllimə','satıcı','tələbə','mühəndis','həkim','sürücü'][seed%6],turns:0}}
+export function newNpc(seed,female=seed%2){female=female?1:0;const list=NAMES.filter(n=>n[1]===female),[name]=list[seed%list.length],job=['müəllim','satıcı','tələbə','mühəndis','həkim','sürücü'][seed%6];
+return{name,female,age:19+seed*7%40,job:female&&job==='müəllim'?'müəllimə':job,turns:0}}
+const IAM={'müəllim':'müəlliməm','müəllimə':'müəlliməyəm','satıcı':'satıcıyam','tələbə':'tələbəyəm','mühəndis':'mühəndisəm','həkim':'həkiməm','sürücü':'sürücüyəm'};
 const DIR=['şimalda','şimal-şərqdə','şərqdə','cənub-şərqdə','cənubda','cənub-qərbdə','qərbdə','şimal-qərbdə'];
 function where(ctx,re,what){let best,d=Infinity;for(const[t,x,z]of ctx.places)if(re.test(norm(t))){const q=Math.hypot(x-ctx.x,z-ctx.z);if(q<d){d=q;best=[t,x,z]}}
 if(!best)return`Bu tərəflərdə ${what} tanımıram.`;const[t,x,z]=best,a=Math.round(Math.atan2(x-ctx.x,ctx.z-z)/(Math.PI/4));return`${t.replace(/^Ⓜ /,'')}: təxminən ${Math.round(d/10)*10} metr ${DIR[(a+8)%8]}.`}
@@ -15,7 +17,7 @@ const RULES=[
 [/\b(adin|adiniz|kimsen|kimsiniz)\b/,n=>`Adım ${n.name}.`],
 [/menim adim ne|adim nedir/,n=>n.player?`Sizin adınız ${n.player}.`:'Adınızı hələ deməmisiniz.'],
 [/(nece yas|yasin)/,n=>`${n.age} yaşım var.`],
-[/(ne is|harda isleyir|pesen|senetin)/,n=>`Mən ${n.job}yəm.`.replace(/([aei])yəm/,'$1yəm').replace(/(?<![aeəiouöü])yəm\./,'əm.')],
+[/(ne is|harda isleyir|pesen|senetin)/,n=>`Mən ${IAM[n.job]}.`],
 [/\bmetro/,(n,c)=>where(c,/metro/,'metro')],
 [/(stadion|arena|neftci)/,(n,c)=>where(c,/arena|stadion|neftci/,'stadion')],
 [/\bpark/,(n,c)=>where(c,/park/,'park')],

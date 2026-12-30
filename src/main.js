@@ -28,20 +28,21 @@ const phys=createPhysics(RAPIER,[...new Map([...W.grid.values()].flat().map(g=>[
 function sync(){const s=phys.state();pos.set(s.x,s.z);vel.set(s.vx,s.vz);h=s.h;return s}
 function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(m)h=Math.atan2(m.x-n.x,m.z-n.z);vel.set(0,0);phys.reset(pos.x,pos.y,h)}reset();
 const keys={};let paused=true,career=false,view=0,job=null,audio,osc,gain,horn;
-const person=model(1,human('#b0413e'));person.visible=false;scene.add(person);
+const person=new T.Group(),riders=[model(0,human('#2b4a6f')),model(1,human('#b0413e'))];person.add(...riders);
+const passenger=female=>{person.userData.female=female;riders.forEach((r,i)=>r.visible=i===+female)};passenger(true);person.walk=a=>riders[+person.userData.female].walk(a);person.visible=false;scene.add(person);
 const hero=model(4,human('#1f5f4a'));hero.visible=false;scene.add(hero);let foot=false,fh=0,step_=0,snd;const me=new T.Vector2();
 const inner=interior();C.car.add(inner.group);const town=life(scene,W,lights(scene,junctions(W.nodes,W.signals)));
 const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#1cf'}));line.frustumCulled=false;scene.add(line);
 function plan(){if(!job)return;const s=nearest(pos.x,pos.y);if(s===job.from&&job.goal===job.to)return;job.from=s;job.to=job.goal;const r=route(s,job.goal);job.path=r?.path;job.len=r?.len;line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints((r?.path||[]).map(([n])=>new T.Vector3(n.x,.3,n.z)))}
 let retry;function newJob(){clearTimeout(retry);if(!career||job)return;const P=W.core,pick=()=>P[Math.random()*P.length|0];
-for(let i=0;i<200&&P.length>1;i++){const a=pick(),b=pick();if(Math.hypot(a.x-b.x,a.z-b.z)<100)continue;const r=route(a,b);if(!r||r.len<200)continue;job={a,b,goal:a,len0:r.len,ride:false};person.position.set(a.x+2,0,a.z);person.visible=line.visible=true;return plan()}
+for(let i=0;i<200&&P.length>1;i++){const a=pick(),b=pick();if(Math.hypot(a.x-b.x,a.z-b.z)<100)continue;const r=route(a,b);if(!r||r.len<200)continue;job={a,b,goal:a,len0:r.len,ride:false};passenger(Math.random()<.5);person.position.set(a.x+2,0,a.z);person.visible=line.visible=true;return plan()}
 $('job').textContent='Uyğun sifariş tapılmadı, yenidən axtarılır...';retry=setTimeout(newJob,5000)}
 function start(c){career=c;$('menu').style.display='none';$('job').hidden=!c;if(c&&!job)newJob();line.visible=c;person.visible=!!(c&&job&&!job.ride);
 if(!audio){audio=new AudioContext();const mk=(type,f)=>{const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.value=f;g.gain.value=0;o.connect(g).connect(audio.destination);o.start();return[o,g]};snd=sounds(audio);horn=mk('square',370)[1]}setPaused(false)}
 let playing=false,muted=false;
 function sound(){if(audio)muted||paused||document.hidden?audio.suspend():audio.resume()}
 function setPaused(p){paused=p;if(p){for(const k in keys)keys[k]=false;persist()}if(playing===p){playing=!p;try{playing?sdk?.game.gameplayStart():sdk?.game.gameplayStop()}catch{}}sound()}
-function pause(){chat.close();setPaused(true);$('resume').hidden=false;$('menu').style.display='';$('msg').textContent='Pauza'}
+function pause(){chat.close();say.stop();setPaused(true);$('resume').hidden=false;$('menu').style.display='';$('msg').textContent='Pauza'}
 function resume(){$('menu').style.display='none';setPaused(false)}
 $('resume').onclick=resume;
 try{const apply=s=>{muted=!!s?.muteAudio;sound()};apply(sdk?.game.settings);sdk?.game.addSettingsChangeListener(apply)}catch{}
@@ -63,7 +64,7 @@ addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(/Space|Ar
 if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;setPaused(false)}return}if(e.code==='KeyG'){e.preventDefault();return talk()}if(e.code==='KeyT')sky.skip();if(e.code==='KeyV')useKK=!useKK;if(e.code==='Escape')return paused?($('resume').hidden||resume()):pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
 if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR'&&!foot)reset();
 if(e.code==='KeyF'){if(!foot&&vel.length()<.6){foot=true;fh=h;me.set(pos.x+Math.cos(h)*2,pos.y-Math.sin(h)*2);vel.set(0,0);hero.position.set(me.x,0,me.y);hero.visible=true;const w=walker(12);if(w)bark('exit',w,3)}else if(foot&&me.distanceTo(pos)<4){foot=false;hero.visible=false;const w=walker(12);if(w)bark('enter',w,3)}}if(e.code==='KeyM')$('mm').hidden^=1;
-if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;bark('out',rider?.npc,0);persist();line.visible=false;retry=setTimeout(newJob,3000)}}});
+if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;endRide();persist();line.visible=false;retry=setTimeout(newJob,3000)}}});
 function step(dt){
 if(foot){const go=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),turn=(keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0);fh+=turn*2.6*dt;me.x+=Math.sin(fh)*go*2.6*dt;me.y+=Math.cos(fh)*go*2.6*dt;collide(W.grid,me,.4);step_+=go*dt*9;hero.walk(go?step_:0);hero.position.set(me.x,0,me.y);hero.rotation.y=fh;snd?.run(800,0,false);phys.step({brake:1});sync();return}
 const up=keys.KeyW||keys.ArrowUp,down=keys.KeyS||keys.ArrowDown,v=phys.state().speed;
@@ -92,15 +93,17 @@ $('shop').onclick=()=>garage.open();
 fetch('assets/custom.json').then(r=>r.json()).then(async({car})=>{if(!car)return;const{scene:o}=await new GLTFLoader().loadAsync('assets/custom/'+car),size=new T.Box3().setFromObject(o).getSize(new T.Vector3()),g=new T.Group();if(size.x>size.z)o.rotation.y=Math.PI/2;g.add(o);g.scale.setScalar(4.6/Math.max(size.x,size.z));const b=new T.Box3().setFromObject(g),c=b.getCenter(new T.Vector3());g.position.set(-c.x,-b.min.y,-c.z);low.clear();low.add(g);kk=[];useKK=true}).catch(e=>console.warn('custom car',e));
 const sky=createSky(scene,sun,hemi,C.car,W.lamps,W.lampH);let talking,seed=0,rider,quiet=0,idle=0,chatter=12;
 const say=createVoice(()=>!muted),bark=(kind,who=rider?.npc,gap=7)=>{const now=performance.now()/1000;if(!who||now<quiet)return;quiet=now+gap;const a=LINES[kind];say(who.name,a[Math.random()*a.length|0],who.female)};
-const walker=r=>{const o=town.near(foot?me:pos,r);return o&&(o.npc??=newNpc(seed++))};
+// the passenger says goodbye once, then nothing of theirs keeps playing
+function endRide(){const who=rider?.npc;rider=null;chat.close();say.stop();quiet=0;bark('out',who,6);idle=0}
+const walker=r=>{const o=town.near(foot?me:pos,r);return o&&(o.npc??=newNpc(seed++,o.mesh.userData.female))};
 function react(dt){const kmh=vel.length()*3.6;if(!foot&&kmh>20){const w=walker(3.5);if(w)bark('near',w)}
-if(!(career&&job?.ride))return;if(rider?.job!==job){rider={job,npc:newNpc(seed++)};quiet=0;bark('in');chatter=12}
+if(!(career&&job?.ride))return;if(rider?.job!==job){rider={job,npc:newNpc(seed++,person.userData.female)};quiet=0;bark('in');chatter=12}
 if(kmh>60)bark('fast');idle=kmh<2?idle+dt:0;if(idle>15){bark('slow');idle=0}chatter-=dt;if(chatter<0&&!chat.isOpen){bark('ask');chatter=25}}
 
 const chat=createChat({say,onClose:()=>{if(talking){talking.talk=false;talking=null}},
 ctx:()=>{const p=foot?me:pos;return{x:p.x,z:p.y,places:W.places,clock:sky.clock(),night:sky.night,passenger:!!job?.ride&&!talking,left:job?.len}}});
 function talk(){const o=town.near(foot?me:pos,foot?5:9);for(const k in keys)keys[k]=false;
-if(o&&(foot||vel.length()<1)){talking=o;o.talk=true;chat.open(o.npc??=newNpc(seed++))}else if(career&&job?.ride&&rider){chat.open(rider.npc)}
+if(o&&(foot||vel.length()<1)){talking=o;o.talk=true;chat.open(o.npc??=newNpc(seed++,o.mesh.userData.female))}else if(career&&job?.ride&&rider){chat.open(rider.npc)}
 else{$('job').hidden=false;$('job').textContent='Yaxınlıqda danışmağa adam yoxdur (maşındasınızsa, dayanın).';setTimeout(()=>$('job').hidden=!career,2500)}}
 let last=performance.now(),acc=0,tick=0;
 R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
