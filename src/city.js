@@ -18,3 +18,6 @@ if(gap<r+3||blockers.some(p=>inPoly(x,z,p)||p.some((a,k)=>toSeg(x,z,a,p.at(k-1))
 out.push({x,z,w,d,rot,h:6+(seed>>>12)%5*3,seed,shop:shopZones.some(p=>inPoly(x,z,p))})}
 return out}
 export const daylight=h=>Math.max(0,Math.min(1,Math.sin((h-6)/12*Math.PI)*2.5+.2));
+// fast "distance to the nearest road edge": segments are bucketed into 60 m cells
+export function roadIndex(lines){const cells=new Map();for(const s of lines){const[a,b]=s;for(let i=Math.floor((Math.min(a.x,b.x)-40)/60);i<=(Math.max(a.x,b.x)+40)/60;i++)for(let j=Math.floor((Math.min(a.z,b.z)-40)/60);j<=(Math.max(a.z,b.z)+40)/60;j++){const k=i+','+j;if(!cells.has(k))cells.set(k,[]);cells.get(k).push(s)}}
+return(x,z)=>{let m=1e9;for(const[a,b,w]of cells.get(Math.floor(x/60)+','+Math.floor(z/60))||[])m=Math.min(m,toSeg(x,z,a,b)-w/2);return m}}

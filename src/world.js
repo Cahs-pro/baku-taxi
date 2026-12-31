@@ -1,11 +1,11 @@
 import*as T from'../lib/three.module.min.js';
 import{GLTFLoader}from'../lib/loaders/GLTFLoader.js';
-import{fill}from'./city.js';
+import{fill,roadIndex}from'./city.js';
 import{loadBuildings,addBuildings,loadMap,direction,mainRoads}from'./core.js';
 export{route}from'./core.js';
 export async function loadWorld(scene){
 const base=await loadMap(),extra=await loadBuildings(),els=addBuildings(base,extra).elements,O={lat:40.4002,lon:49.9448},k=111320*Math.cos(O.lat*Math.PI/180),UP=new T.Vector3(0,1,0);
-const P=p=>({x:(p.lon-O.lon)*k,z:-(p.lat-O.lat)*110540}),inside=p=>Math.abs(p.x)<620&&Math.abs(p.z)<580;
+const P=p=>({x:(p.lon-O.lon)*k,z:-(p.lat-O.lat)*110540}),inside=p=>Math.abs(p.x)<1900&&Math.abs(p.z)<1770;
 const buf=()=>({p:[],u:[],c:[]}),roads=buf(),walls=buf(),roofs=buf(),ground=buf(),nodes=new Map(),grid=new Map(),lines=[],areas=[],builds=[],paths=[],places=[];
 const v=(b,x,y,z,u=0,w=0,c)=>{b.p.push(x,y,z);b.u.push(u,w);b.c.push(c.r,c.g,c.b)};
 const tri=(b,a,d,e,c)=>{for(const q of[a,d,e])v(b,q[0],q[1],q[2],q[3],q[4],c)};
@@ -39,7 +39,7 @@ if(w>=6)for(let d=3;d+3<l;d+=7)quad(d,d+3,.08,y+.004,new T.Color('#e8e6de'))}
 if(foot){paths.push([a,b,w]);continue}lines.push([a,b,w]);const A=node(e.geometry[i-1]),B=node(e.geometry[i]);
 const d=direction(t);if(d>=0)A.e.push([B,l,t.name,w]);if(d<=0)B.e.push([A,l,t.name,w]);
 if(main||t.highway==='residential')for(let d=18;d<l;d+=36)lamp.list.push([a.x+dx*d+nx*1.3,a.z+dz*d+nz*1.3,Math.atan2(-nx,-nz)])}}
-const onRoad=(x,z,m)=>lines.some(([a,b,w])=>{const dx=b.x-a.x,dz=b.z-a.z,t=T.MathUtils.clamp(((x-a.x)*dx+(z-a.z)*dz)/(dx*dx+dz*dz||1),0,1);return Math.hypot(x-a.x-dx*t,z-a.z-dz*t)<w/2+m});
+const gapTo=roadIndex(lines),onRoad=(x,z,m)=>gapTo(x,z)<m;
 const polys=[];for(const e of els){const t=e.tags||{};if(t.highway)continue;
 for(const g of e.type==='way'?[e.geometry]:(e.members||[]).filter(m=>m.role==='outer').map(m=>m.geometry))if(g?.length>3&&g[0].lat===g.at(-1).lat&&g[0].lon===g.at(-1).lon){const pts=g.slice(1).map(P);if(pts.some(inside))polys.push({t,pts,id:e.id})}}
 const schools=polys.filter(p=>p.t.amenity==='school'&&!p.t.building);

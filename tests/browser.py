@@ -17,7 +17,7 @@ try:
    pg.goto('http://localhost:8130/');return pg
   pg=page(False);pg.wait_for_selector('#resume:visible',timeout=40000)
   check('map failure shows retry, buttons disabled, loading balanced',pg.is_disabled('#free') and pg.evaluate('log.join()')=='L+,L-')
-  pg=page(block='**/cars/*.glb');pg.wait_for_selector('#career:enabled',timeout=60000);pg.click('#career');time.sleep(2)
+  pg=page(block='**/garage/*.glb');pg.wait_for_selector('#career:enabled',timeout=60000);pg.click('#career');time.sleep(2)
   pg.screenshot(path='/tmp/j.png');check('model fallback, career job created','Sərnişini' in pg.inner_text('#job') and not pg.errors)
   check('muteAudio keeps audio suspended',pg.evaluate('ac.state')=='suspended')
   pg.keyboard.down('w');time.sleep(3);pg.keyboard.up('w');pg.keyboard.press('Escape');vis=pg.is_visible('#resume')

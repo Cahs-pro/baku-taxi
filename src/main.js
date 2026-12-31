@@ -7,6 +7,7 @@ import{human as model}from'./people.js';import{createVoice}from'./voice.js';impo
 import{decorate}from'./decor.js';import{createGarage,createDoor}from'./garage.js';
 import{loadMondeo}from'./mondeo.js';
 import{createCockpit}from'./cockpit.js';
+import{CARS,loadCar}from'./cars.js';
 const $=id=>document.getElementById(id);
 let sdk=null;try{const s=window.CrazyGames?.SDK;if(s&&/crazygames|localhost|127\.0\.0\.1/.test(location.hostname)){await s.init();if(s.environment!=='disabled')sdk=s}}catch{}
 const stores=[sdk?.data];try{stores.push(localStorage)}catch{}
@@ -24,7 +25,7 @@ let W;try{sdk?.game.loadingStart();await RAPIER.init();W=await loadWorld(scene)}
 const pos=new T.Vector2(),vel=new T.Vector2();let h=0,steer=0,gear=1,dir=1,rpm=800,roll=0,pitch=0,spin=0;
 const nearest=(x,z)=>(W.core.length?W.core:W.nodes).reduce((a,n)=>Math.hypot(n.x-x,n.z-z)<Math.hypot(a.x-x,a.z-z)?n:a);
 const animate=decorate(scene,W);
-const phys=createPhysics(RAPIER,[...new Map([...W.grid.values()].flat().map(g=>[g[0].x+','+g[0].z+','+g[1].x+','+g[1].z,g])).values(),...[[-640,-600],[640,-600],[640,600],[-640,600]].map((p,i,c)=>[p,c[(i+1)%4]].map(([x,z])=>({x,z})))]);
+const phys=createPhysics(RAPIER,[...new Map([...W.grid.values()].flat().map(g=>[g[0].x+','+g[0].z+','+g[1].x+','+g[1].z,g])).values(),...[[-1920,-1790],[1920,-1790],[1920,1790],[-1920,1790]].map((p,i,c)=>[p,c[(i+1)%4]].map(([x,z])=>({x,z})))]);
 function sync(){const s=phys.state();pos.set(s.x,s.z);vel.set(s.vx,s.vz);h=s.h;return s}
 function reset(){const n=nearest(pos.x,pos.y),m=n.e[0]?.[0];pos.set(n.x,n.z);if(m)h=Math.atan2(m.x-n.x,m.z-n.z);vel.set(0,0);phys.reset(pos.x,pos.y,h)}reset();
 const keys={};let paused=true,career=false,view=0,job=null,audio,osc,gain,horn;
@@ -34,7 +35,7 @@ const hero=model(4,human('#1f5f4a'));hero.visible=false;scene.add(hero);let foot
 const inner=interior();C.car.add(inner.group);const town=life(scene,W,lights(scene,junctions(W.nodes,W.signals)));
 const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({color:'#1cf'}));line.frustumCulled=false;scene.add(line);
 function plan(){if(!job)return;const s=nearest(pos.x,pos.y);if(s===job.from&&job.goal===job.to)return;job.from=s;job.to=job.goal;const r=route(s,job.goal);job.path=r?.path;job.len=r?.len;line.geometry.dispose();line.geometry=new T.BufferGeometry().setFromPoints((r?.path||[]).map(([n])=>new T.Vector3(n.x,.3,n.z)))}
-let retry;function newJob(){clearTimeout(retry);if(!career||job)return;const P=W.core,pick=()=>P[Math.random()*P.length|0];
+let retry;function newJob(){clearTimeout(retry);if(!career||job)return;const P=W.core,close=P.filter(n=>Math.hypot(n.x-pos.x,n.z-pos.y)<900),Q=close.length>20?close:P,pick=()=>Q[Math.random()*Q.length|0];
 for(let i=0;i<200&&P.length>1;i++){const a=pick(),b=pick();if(Math.hypot(a.x-b.x,a.z-b.z)<100)continue;const r=route(a,b);if(!r||r.len<200)continue;job={a,b,goal:a,len0:r.len,ride:false};passenger(Math.random()<.5);person.position.set(a.x+2,0,a.z);person.visible=line.visible=true;return plan()}
 $('job').textContent='Uyğun sifariş tapılmadı, yenidən axtarılır...';retry=setTimeout(newJob,5000)}
 function start(c){career=c;$('menu').style.display='none';$('job').hidden=!c;if(c&&!job)newJob();line.visible=c;person.visible=!!(c&&job&&!job.ride);
@@ -49,19 +50,21 @@ try{const apply=s=>{muted=!!s?.muteAudio;sound()};apply(sdk?.game.settings);sdk?
 setInterval(persist,15000);addEventListener('pagehide',persist);document.addEventListener('visibilitychange',()=>{if(document.hidden&&!paused)pause();sound();persist()});
 const mp=document.createElement('canvas');mp.id='mp';mp.hidden=true;document.body.append(mp);let view2;
 function openMap(){if(career)return;setPaused(true);mp.hidden=false;mp.width=innerWidth;mp.height=innerHeight;for(const k in keys)keys[k]=false;
-const s=Math.min(mp.width/1240,(mp.height-60)/1160),ox=(mp.width-1240*s)/2;view2={s,ox};
-const g=mp.getContext('2d'),X=x=>(x+620)*s+ox,Y=z=>(z+580)*s+50;
+const s=Math.min(mp.width/3800,(mp.height-60)/3540),ox=(mp.width-3800*s)/2;view2={s,ox};
+const g=mp.getContext('2d'),X=x=>(x+1900)*s+ox,Y=z=>(z+1770)*s+50;
 for(const[pts,c]of W.areas){g.fillStyle=c;g.beginPath();for(const p of pts)g.lineTo(X(p.x),Y(p.z));g.fill()}
 g.strokeStyle='#ddd';g.lineCap='round';for(const[a,b,w]of W.lines){g.lineWidth=Math.max(1,w*s*.7);g.beginPath();g.moveTo(X(a.x),Y(a.z));g.lineTo(X(b.x),Y(b.z));g.stroke()}
 g.fillStyle='#fff';g.font='18px Arial';g.fillText('Başlamaq istədiyiniz yerə toxunun',10,30)}
-mp.onclick=e=>{pos.set((e.clientX-view2.ox)/view2.s-620,(e.clientY-50)/view2.s-580);reset();foot=false;hero.visible=false;mp.hidden=true;setPaused(false)};
+mp.onclick=e=>{pos.set((e.clientX-view2.ox)/view2.s-1900,(e.clientY-50)/view2.s-1770);reset();foot=false;hero.visible=false;mp.hidden=true;setPaused(false)};
 const low=new T.Group(),hi=[C.body,...C.wheels.map(w=>w.h)];let kk,useKK=true;C.car.add(low);
-loadMondeo().then(m=>{low.add(m.group);kk=m.wheels;garage.car(m);loadMondeo().then(twin=>{twin.paint('#6c2d82');for(const c of town.cars)if(c.mesh.userData.cab){const x=twin.group.clone();x.position.y=-.02;c.mesh.clear();c.mesh.add(x)}})}).catch(e=>console.warn('mondeo',e));
+let carTurn=0,mondeo;
+async function useCar(id){if(!CARS[id])id='mondeo';const turn=++carTurn;try{let m;if(id==='mondeo'){m=mondeo??=await loadMondeo();garage.car(m)}else m=await loadCar(id);if(turn!==carTurn)return;low.clear();low.add(m.group);kk=m.wheels;for(const w of kk)w.userData.y??=w.position.y;save.car=id;persist()}catch(e){console.warn(id,e)}}
+setTimeout(()=>useCar(save.car||'mondeo'));
 $('free').onclick=()=>{start(false);openMap()};$('career').onclick=()=>start(true);
 for(const b of[$('free'),$('career')])b.disabled=false;$('msg').textContent=`Balans: ${save.money.toFixed(2)} ₼ · ${save.trips} sifariş`;
 addEventListener('keyup',e=>keys[e.code]=false);addEventListener('blur',()=>!paused&&pause());
 addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(/Space|Arrow/.test(e.code))e.preventDefault();keys[e.code]=true;if(e.repeat)return;
-if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;setPaused(false)}return}if(e.code==='KeyG'){e.preventDefault();return talk()}if(e.code==='KeyT')sky.skip();if(e.code==='KeyV')useKK=!useKK;if(e.code==='Escape')return paused?($('resume').hidden||resume()):pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
+if(!mp.hidden){if(e.code==='Escape'||e.code==='KeyN'){mp.hidden=true;setPaused(false)}return}if(e.code==='KeyG'){e.preventDefault();return talk()}if(e.code==='KeyT')sky.skip();if(e.code==='KeyV'){const own=['mondeo',...(save.cars||[])];useCar(own[(own.indexOf(save.car||'mondeo')+1)%own.length])}if(e.code==='Escape')return paused?($('resume').hidden||resume()):pause();if(e.code==='KeyN'&&!paused)return openMap();if(paused)return;
 if(e.code==='KeyC')view=(view+1)%4;if(e.code==='KeyR'&&!foot)reset();
 if(e.code==='KeyF'){if(!foot&&vel.length()<.6){foot=true;fh=h;me.set(pos.x+Math.cos(h)*2,pos.y-Math.sin(h)*2);vel.set(0,0);hero.position.set(me.x,0,me.y);hero.visible=true;const w=walker(12);if(w)bark('exit',w,3)}else if(foot&&me.distanceTo(pos)<4){foot=false;hero.visible=false;const w=walker(12);if(w)bark('enter',w,3)}}if(e.code==='KeyM')$('mm').hidden^=1;
 if(e.code==='KeyE'&&career&&job&&vel.length()<.6&&Math.hypot(pos.x-job.goal.x,pos.y-job.goal.z)<12){if(!job.ride){job.ride=true;job.goal=job.b;person.visible=false;plan()}else{save.money+=2+job.len0/1000*.7;save.trips++;person.position.set(pos.x-Math.cos(h)*2,0,pos.y+Math.sin(h)*2);person.visible=true;job=null;endRide();persist();line.visible=false;retry=setTimeout(newJob,3000)}}});
@@ -87,7 +90,7 @@ if(career&&job?.path){for(let i=1;i<job.path.length;i++)seg(job.path[i-1][0],job
 mm.restore();mm.fillStyle='#e8a93a';mm.beginPath();mm.moveTo(110,101);mm.lineTo(116,118);mm.lineTo(104,118);mm.fill()}
 const look=new T.Vector3();
 const cockpit=createCockpit(C.car,C.paint);
-const garage=createGarage(C,save,persist,t=>{$('msg').textContent=t}),door=createDoor(C);let hurt=0,wasRiding=false;
+const garage=createGarage(C,save,persist,t=>{$('msg').textContent=t},id=>useCar(id)),door=createDoor(C);let hurt=0,wasRiding=false;
 $('shop').onclick=()=>garage.open();
 // put your own car model in assets/custom/ and name it in assets/custom.json
 fetch('assets/custom.json').then(r=>r.json()).then(async({car})=>{if(!car)return;const{scene:o}=await new GLTFLoader().loadAsync('assets/custom/'+car),size=new T.Box3().setFromObject(o).getSize(new T.Vector3()),g=new T.Group();if(size.x>size.z)o.rotation.y=Math.PI/2;g.add(o);g.scale.setScalar(4.6/Math.max(size.x,size.z));const b=new T.Box3().setFromObject(g),c=b.getCenter(new T.Vector3());g.position.set(-c.x,-b.min.y,-c.z);low.clear();low.add(g);kk=[];useKK=true}).catch(e=>console.warn('custom car',e));

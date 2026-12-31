@@ -5,4 +5,4 @@
 - Building outlines: Microsoft Global ML Building Footprints, ODbL
 - Microsoft Rocketbox avatars and motions (people): MIT, https://github.com/microsoft/Microsoft-Rocketbox
 - Ford Mondeo taxi model (assets/mondeo): supplied by the project owner; confirm source and licence before publishing
-- Kenney Car Kit 3.1 (city traffic, assets/cars): CC0, https://kenney.nl/assets/car-kit
+- assets/garage car models (Toyota, Lada, Mercedes, Maybach): supplied by the project owner, who is responsible for their licences

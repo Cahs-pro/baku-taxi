@@ -8,11 +8,11 @@ if(done.has(n))continue;done.add(n);for(const[m,l,name]of n.e){const d=g.get(n)+
 export function mainRoads(nodes){const rev=new Map(nodes.map(n=>[n,[]]));for(const n of nodes)for(const[m]of n.e)rev.get(m).push(n);
 const reach=(s,next)=>{const seen=new Set([s]),st=[s];while(st.length)for(const m of next(st.pop()))if(!seen.has(m)){seen.add(m);st.push(m)}return seen};
 let best=[];const done=new Set();for(const s of nodes){if(done.has(s))continue;const f=reach(s,n=>n.e.map(e=>e[0])),b=reach(s,n=>rev.get(n)),c=[...f].filter(n=>b.has(n));for(const n of c)done.add(n);if(c.length>best.length)best=c;if(best.length>nodes.length/2)break}return best}
-export function parseSave(text){const s={v:1,money:0,trips:0,km:0};try{const j=JSON.parse(text);for(const k of['money','trips','km'])if(Number.isFinite(j?.[k])&&j[k]>=0&&j[k]<1e9)s[k]=k==='trips'?Math.floor(j[k]):j[k];const g=j?.garage,hex=/^#[0-9a-f]{6}$/i;if(g&&[g.paint,g.hub,g.sign].every(c=>hex.test(c)))s.garage={paint:g.paint,hub:g.hub,sign:g.sign,damage:0}}catch{}return s}
+export function parseSave(text){const s={v:1,money:0,trips:0,km:0};try{const j=JSON.parse(text);for(const k of['money','trips','km'])if(Number.isFinite(j?.[k])&&j[k]>=0&&j[k]<1e9)s[k]=k==='trips'?Math.floor(j[k]):j[k];if(Array.isArray(j?.cars))s.cars=j.cars.filter(c=>typeof c==='string');if(typeof j?.car==='string')s.car=j.car;const g=j?.garage,hex=/^#[0-9a-f]{6}$/i;if(g&&[g.paint,g.hub,g.sign].every(c=>hex.test(c)))s.garage={paint:g.paint,hub:g.hub,sign:g.sign,damage:0}}catch{}return s}
 export const TTL=7*864e5;
 const ok=j=>Array.isArray(j?.elements)&&j.elements.some(e=>e.type==='way'&&e.tags?.highway&&Array.isArray(e.geometry));
 export async function loadMap(wait=1000){let cache,old,q;
-try{cache=await caches.open('bakutaxi-v5');const r=await cache.match('map');if(r){old=await r.json();if(ok(old.data)&&Date.now()-old.at<TTL)return old.data}}catch{}
+try{cache=await caches.open('bakutaxi-v6');const r=await cache.match('map');if(r){old=await r.json();if(ok(old.data)&&Date.now()-old.at<TTL)return old.data}}catch{}
 const get=async(url,o)=>{for(let i=0;i<2;i++){try{const r=await fetch(url,{...o,signal:AbortSignal.timeout(50000)});if(r.status===404)return;const j=await r.json();if(r.ok&&ok(j))return j;q=j.q||q}catch{}if(!i)await new Promise(s=>setTimeout(s,wait))}};
 let data=await get('data/map.json')||await get('api/map');
 if(!data&&q)for(const u of['https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'])data||=await get(u,{method:'POST',body:new URLSearchParams({data:q})});

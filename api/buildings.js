@@ -1,7 +1,7 @@
 // real building outlines: Microsoft Global ML Building Footprints (ODbL), cropped to the game area
 const zlib=require('zlib'),readline=require('readline'),{Readable}=require('stream');
 const INDEX=process.env.BUILDINGS_INDEX||'https://bfppub.blob.core.windows.net/%24web/2026-11-12/dataset-links.csv';
-const BOX={s:40.3952,w:49.9377,n:40.4052,e:49.9519};
+const BOX={s:40.3842,w:49.9224,n:40.4162,e:49.9672};
 function quadkey(lat,lon,z=9){const x=Math.floor((lon+180)/360*2**z),s=Math.sin(lat*Math.PI/180),y=Math.floor((.5-Math.log((1+s)/(1-s))/(4*Math.PI))*2**z);let k='';for(let i=z;i>0;i--){const m=1<<(i-1);k+=(x&m?1:0)+(y&m?2:0)}return k}
 function pick(line){const f=JSON.parse(line),c=f.geometry.coordinates[0],[lon,lat]=c[0];if(lat<BOX.s||lat>BOX.n||lon<BOX.w||lon>BOX.e)return;const h=f.properties?.height;return[h>0?Math.round(h):0,...c.slice(0,-1).flat().map(v=>+v.toFixed(6))]}
 module.exports=async(req,res)=>{if(req.method!=='GET')return res.status(405).end();try{
